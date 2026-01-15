@@ -1453,8 +1453,21 @@ daemon_ensure_user (Daemon      *daemon,
         }
 
         user = g_hash_table_lookup (priv->users, pwent->pw_name);
-        if (user != NULL)
+        if (user != NULL) {
+                if (pwent->pw_uid != user_get_uid (user)) {
+                        /* found a stale record for this name, must update */
+                        if (json != NULL) {
+                                user_update_from_json (user, json);
+                        } else {
+                                struct spwd *spent = NULL;
+#ifdef HAVE_SHADOW_H
+                                spent = getspnam (pwent->pw_name);
+#endif
+                                user_update_from_pwent (user, pwent, spent);
+                        }
+                }
                 return user;
+        }
 
         user = user_new (daemon, -1);
 
