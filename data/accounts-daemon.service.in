@@ -6,6 +6,11 @@ Description=Accounts Service
 # nss-user-lookup.target
 After=nss-user-lookup.target
 
+# For ProtectSystem=strict + ProtectHome=false to work, we need /home
+# to exists. Which might be created by tmpfiles.d/home.conf from
+# systemd.
+After=systemd-tmpfiles-setup.service
+
 [Service]
 Type=dbus
 BusName=org.freedesktop.Accounts
