@@ -1,37 +1,70 @@
+include:
+  - project: "freedesktop/ci-templates"
+    ref: "5cc6ded703fc990f9d055f0d948ffd4460a9ca40"
+    file: "/templates/fedora.yml"
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS && $CI_PIPELINE_SOURCE == "push"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_TAG
+
+default:
+  interruptible: true
+
 variables:
-  DEPENDENCIES: dbus-devel
-                gcc
-                gettext-devel
-                git
-                glib-devel
-                gobject-introspection-devel
-                gtk-doc
-                make
-                meson
-                ninja-build
-                polkit-devel
-                redhat-rpm-config
-                systemd
-                systemd-devel
-                vala
-                json-c-devel
-  TEST_DEPENDENCIES: gcovr
-                     glibc-all-langpacks
-                     patchutils
-                     python3-dbusmock
-                     python3-gobject-base
-                     uncrustify
-                     valgrind
+  FDO_UPSTREAM_REPO: "accountsservice/accountsservice"
 
 stages:
-  - build
-  - test
+  - "build-image"
+  - "build"
+  - "test"
+
+.build.fedora:
+  variables:
+    FDO_DISTRIBUTION_VERSION: "43"
+    FDO_DISTRIBUTION_TAG: "2026-02-28.0"
+
+build-fedora-container:
+  extends:
+    - ".fdo.container-build@fedora"
+    - ".build.fedora"
+  stage: "build-image"
+  variables:
+    FDO_DISTRIBUTION_PACKAGES: >-
+      dbus-devel
+      gcc
+      gettext-devel
+      git
+      glib-devel
+      gobject-introspection-devel
+      gtk-doc
+      make
+      meson
+      ninja-build
+      polkit-devel
+      redhat-rpm-config
+      systemd
+      systemd-devel
+      vala
+      json-c-devel
+      gcovr
+      glibc-all-langpacks
+      patchutils
+      python3-dbusmock
+      python3-gobject-base
+      uncrustify
+      valgrind
 
 build-fedora:
-  image: fedora:latest
+  extends:
+    - ".fdo.distribution-image@fedora"
+    - ".build.fedora"
   stage: build
-  before_script:
-    - dnf install -y $DEPENDENCIES $TEST_DEPENDENCIES
   script:
     - meson setup --werror --fatal-meson-warnings -Dgtk_doc=true _build
     - meson compile -C _build
@@ -40,12 +73,11 @@ build-fedora:
     when: always
     paths:
       - _build/meson-logs
-  only:
-    - merge_requests
 
 test-fedora:
   extends:
-    - build-fedora
+    - ".fdo.distribution-image@fedora"
+    - ".build.fedora"
   stage: test
   script:
     - useradd -u 5555 -ms /bin/bash user
@@ -64,8 +96,6 @@ test-fedora:
         path: _build/meson-logs/coverage.xml
     paths:
       - _build/meson-logs
-  only:
-    - merge_requests
 
 #build-ubuntu:
 #  image: ubuntu:rolling
