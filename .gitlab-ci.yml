@@ -53,9 +53,15 @@ test-fedora:
     - cp -r "/home/user/${CI_PROJECT_NAME}/_build/" ./
     - .ci/fail_skipped_tests.py _build/meson-logs/testlog.junit.xml
     - cat _build/meson-logs/coverage.txt
+  coverage: '/^TOTAL.*\s+(\d+\%)$/'
   artifacts:
     name: log-and-coverage
     when: always
+    reports:
+      junit: "_build/meson-logs/testlog.junit.xml"
+      coverage_report:
+        coverage_format: cobertura
+        path: _build/meson-logs/coverage.xml
     paths:
       - _build/meson-logs
   only:
