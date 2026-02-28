@@ -28,7 +28,7 @@ stages:
   - test
 
 build-fedora:
-  image: fedora:rawhide
+  image: fedora:latest
   stage: build
   before_script:
     - unset CI_JOB_JWT
