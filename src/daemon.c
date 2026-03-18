@@ -1811,7 +1811,7 @@ daemon_create_user_backend (Daemon         *daemon,
         argv[i++] = "-c";
         argv[i++] = cd->real_name;
 
-        if (admin_groups != NULL) {
+        if (admin_groups_array != NULL) {
                 admin_groups = g_strjoinv (",", admin_groups_array);
 
                 argv[i++] = "-G";
