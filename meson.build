@@ -27,7 +27,7 @@ act_namespace = 'org.freedesktop.Accounts'
 
 act_gettext = 'accounts-service'
 
-soversion = 0
+soversion = 1
 current = 0
 revision = 0
 libversion = '@0@.@1@.@2@'.format(soversion, current, revision)

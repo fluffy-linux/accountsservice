@@ -1,7 +1,6 @@
 {
 global:
     act_*;
-    accounts_*;
 
 local:
     *;
