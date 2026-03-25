@@ -40,6 +40,7 @@ ldflags = cc.get_supported_link_arguments('-Wl,--version-script,@0@'.format(symb
 
 libaccountsservice = shared_library(
   act_name,
+  soversion: soversion,
   sources: sources + enum_sources,
   version: libversion,
   include_directories: top_inc,
