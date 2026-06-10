@@ -3354,12 +3354,6 @@ user_change_icon_file_classic_authorized_cb (Daemon                *daemon,
 {
         g_autofree gchar *filename = NULL;
 
-        g_autoptr (GFile) file = NULL;
-        g_autoptr (GFileInfo) info = NULL;
-        guint32 mode;
-        GFileType type;
-        guint64 size;
-
         filename = g_strdup (data);
 
         if (filename == NULL ||
@@ -3381,54 +3375,74 @@ user_change_icon_file_classic_authorized_cb (Daemon                *daemon,
                 goto icon_saved;
         }
 
-        file = g_file_new_for_path (filename);
-        g_clear_pointer (&filename, g_free);
+        {
+                g_autofree gchar *original_filename = NULL;
 
-        /* Canonicalize path so we can call g_str_has_prefix on it
-         * below without concern for ../ path components moving outside
-         * the prefix
-         */
-        filename = g_file_get_path (file);
+                original_filename = g_steal_pointer (&filename);
 
-        info = g_file_query_info (file, G_FILE_ATTRIBUTE_UNIX_MODE ","
-                                  G_FILE_ATTRIBUTE_STANDARD_TYPE ","
-                                  G_FILE_ATTRIBUTE_STANDARD_SIZE,
-                                  0, NULL, NULL);
-        mode = g_file_info_get_attribute_uint32 (info, G_FILE_ATTRIBUTE_UNIX_MODE);
-        type = g_file_info_get_file_type (info);
-        size = g_file_info_get_attribute_uint64 (info, G_FILE_ATTRIBUTE_STANDARD_SIZE);
-
-        if (type != G_FILE_TYPE_REGULAR) {
-                g_debug ("not a regular file");
-                throw_error (context, ERROR_FAILED, "file '%s' is not a regular file", filename);
-                return;
+                /* Canonicalize path so we can call g_str_has_prefix on it
+                 * below without concern for ../ path components moving outside
+                 * the prefix
+                 */
+                filename = g_canonicalize_filename (original_filename, NULL);
         }
 
-        if (size > ICON_FILE_MAX_SIZE) {
-                g_debug ("file too large");
-                /* 1MB ought to be enough for everybody */
-                throw_error (context, ERROR_FAILED, "file '%s' is too large to be used as an icon", filename);
-                return;
+        if (g_str_has_prefix (filename, DATADIR) ||
+            g_str_has_prefix (filename, get_icondir ())) {
+                g_autoptr (GFile) file = NULL;
+                g_autoptr (GFileInfo) info = NULL;
+                g_autoptr (GError) error = NULL;
+                guint32 mode;
+                GFileType type;
+                guint64 size;
+
+                file = g_file_new_for_path (filename);
+                info = g_file_query_info (file, G_FILE_ATTRIBUTE_UNIX_MODE ","
+                                          G_FILE_ATTRIBUTE_STANDARD_TYPE ","
+                                          G_FILE_ATTRIBUTE_STANDARD_SIZE,
+                                          0, NULL, &error);
+                if (info == NULL) {
+                        throw_error (context, ERROR_FAILED, "querying file '%s' failed: %s", filename, error->message);
+                        return;
+                }
+
+                mode = g_file_info_get_attribute_uint32 (info, G_FILE_ATTRIBUTE_UNIX_MODE);
+                type = g_file_info_get_file_type (info);
+                size = g_file_info_get_attribute_uint64 (info, G_FILE_ATTRIBUTE_STANDARD_SIZE);
+
+                if (type != G_FILE_TYPE_REGULAR) {
+                        g_debug ("not a regular file");
+                        throw_error (context, ERROR_FAILED, "file '%s' is not a regular file", filename);
+                        return;
+                }
+
+                if (size > ICON_FILE_MAX_SIZE) {
+                        g_debug ("file too large");
+                        /* 1MB ought to be enough for everybody */
+                        throw_error (context, ERROR_FAILED, "file '%s' is too large to be used as an icon", filename);
+                        return;
+                }
+
+                if ((mode & S_IROTH) != 0)
+                        goto icon_saved;
         }
 
-        if ((mode & S_IROTH) == 0 ||
-            (!g_str_has_prefix (filename, DATADIR) &&
-             !g_str_has_prefix (filename, get_icondir ()))) {
+        {
                 g_autofree gchar *dest_path = NULL;
                 g_autoptr (GFile) dest = NULL;
-                const gchar *argv[3];
-                gint std_out;
                 g_autoptr (GError) error = NULL;
                 g_autoptr (GInputStream) input = NULL;
                 g_autoptr (GOutputStream) output = NULL;
-                gint uid;
+                gint fd;
                 gssize bytes;
-                struct passwd *pw;
 
-                if (!get_caller_uid (context, &uid)) {
-                        throw_error (context, ERROR_FAILED, "failed to copy file, could not determine caller UID");
+                fd = copy_icon_file_as_caller (context, filename, &error);
+                if (fd < 0) {
+                        throw_error (context, ERROR_FAILED, "%s", error->message);
                         return;
                 }
+
+                input = g_unix_input_stream_new (fd, TRUE);
 
                 dest_path = g_build_filename (get_icondir (), accounts_user_get_user_name (ACCOUNTS_USER (user)), NULL);
                 dest = g_file_new_for_path (dest_path);
@@ -3439,21 +3453,11 @@ user_change_icon_file_classic_authorized_cb (Daemon                *daemon,
                         return;
                 }
 
-                argv[0] = "/bin/cat";
-                argv[1] = filename;
-                argv[2] = NULL;
-
-                pw = getpwuid (uid);
-
-                if (!g_spawn_async_with_pipes (NULL, (gchar **) argv, NULL, 0, become_user, pw, NULL, NULL, &std_out, NULL, &error)) {
-                        throw_error (context, ERROR_FAILED, "reading file '%s' failed: %s", filename, error->message);
-                        return;
-                }
-
-                input = g_unix_input_stream_new (std_out, FALSE);
-
-                bytes = g_output_stream_splice (output, input, G_OUTPUT_STREAM_SPLICE_CLOSE_TARGET, NULL, &error);
-                if (bytes < 0 || (gsize) bytes != size) {
+                bytes = g_output_stream_splice (output, input,
+                                                G_OUTPUT_STREAM_SPLICE_CLOSE_SOURCE |
+                                                G_OUTPUT_STREAM_SPLICE_CLOSE_TARGET,
+                                                NULL, &error);
+                if (bytes < 0) {
                         throw_error (context, ERROR_FAILED, "copying file '%s' to '%s' failed: %s", filename, dest_path, error ? error->message : "unknown reason");
                         g_file_delete (dest, NULL, NULL);
                         return;
