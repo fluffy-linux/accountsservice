@@ -1310,7 +1310,7 @@ save_homed_extra_data (GDBusConnection *bus,
         user_json_apply_extra_data (user, record);
 
         blobs = user_prepare_blobs (user, &inner_error);
-        if (record == NULL) {
+        if (blobs == NULL) {
                 g_set_error (error, ERROR, ERROR_FAILED,
                              "Failed to prepare updated blobs for %s: %s",
                              user_name, inner_error->message);
@@ -1917,7 +1917,7 @@ user_change_real_name_authorized_cb (Daemon                *daemon,
                                 json_object_object_del (record, "realName");
 
                         blobs = user_prepare_blobs (user, &error);
-                        if (record == NULL) {
+                        if (blobs == NULL) {
                                 throw_error (context, ERROR_FAILED, "Failed to prepare blobs for updating %s: %s",
                                              accounts_user_get_user_name (ACCOUNTS_USER (user)), error->message);
                                 return;
@@ -2587,7 +2587,7 @@ user_set_password_expiration_policy_authorized_cb (Daemon                *daemon
                 }
 
                 blobs = user_prepare_blobs (user, &error);
-                if (record == NULL) {
+                if (blobs == NULL) {
                         throw_error (context, ERROR_FAILED, "Failed to prepare blobs for updating %s: %s",
                                      accounts_user_get_user_name (ACCOUNTS_USER (user)), error->message);
                         return;
@@ -2711,7 +2711,7 @@ user_set_user_expiration_policy_authorized_cb (Daemon                *daemon,
                 }
 
                 blobs = user_prepare_blobs (user, &error);
-                if (record == NULL) {
+                if (blobs == NULL) {
                         throw_error (context, ERROR_FAILED, "Failed to prepare blobs for updating %s: %s",
                                      accounts_user_get_user_name (ACCOUNTS_USER (user)), error->message);
                         return;
@@ -2942,7 +2942,7 @@ user_change_shell_authorized_cb (Daemon                *daemon,
                                 json_object_object_del (record, "shell");
 
                         blobs = user_prepare_blobs (user, &error);
-                        if (record == NULL) {
+                        if (blobs == NULL) {
                                 throw_error (context, ERROR_FAILED, "Failed to prepare blobs for updating %s: %s",
                                              accounts_user_get_user_name (ACCOUNTS_USER (user)), error->message);
                                 return;
@@ -3031,7 +3031,7 @@ user_change_icon_file_homed_authorized_cb (Daemon                *daemon,
         }
 
         blobs = user_prepare_blobs (user, &error);
-        if (record == NULL) {
+        if (blobs == NULL) {
                 throw_error (context, ERROR_FAILED, "Failed to prepare blobs for updating %s: %s",
                              accounts_user_get_user_name (ACCOUNTS_USER (user)), error->message);
                 return;
@@ -3264,7 +3264,7 @@ user_change_locked_authorized_cb (Daemon                *daemon,
                                 json_object_object_del (record, "locked");
 
                         blobs = user_prepare_blobs (user, &error);
-                        if (record == NULL) {
+                        if (blobs == NULL) {
                                 throw_error (context, ERROR_FAILED, "Failed to prepare blobs for updating %s: %s",
                                              accounts_user_get_user_name (ACCOUNTS_USER (user)), error->message);
                                 return;
@@ -3400,7 +3400,7 @@ user_change_account_type_homed (GDBusMethodInvocation *context,
                 json_object_object_del (record, "memberOf");
 
         blobs = user_prepare_blobs (user, &error);
-        if (record == NULL) {
+        if (blobs == NULL) {
                 throw_error (context, ERROR_FAILED, "Failed to prepare blobs for updating %s: %s",
                              accounts_user_get_user_name (ACCOUNTS_USER (user)), error->message);
                 return FALSE;
@@ -3590,7 +3590,7 @@ user_change_password_mode_authorized_cb (Daemon                *daemon,
                         }
 
                         blobs = user_prepare_blobs (user, &error);
-                        if (record == NULL) {
+                        if (blobs == NULL) {
                                 throw_error (context, ERROR_FAILED, "Failed to prepare blobs for updating %s: %s",
                                              accounts_user_get_user_name (ACCOUNTS_USER (user)), error->message);
                                 return;
