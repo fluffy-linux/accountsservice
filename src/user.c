@@ -28,6 +28,7 @@
 
 #include <fcntl.h>
 #include <stdlib.h>
+#include <sys/resource.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -40,6 +41,7 @@
 #include <json-c/json.h>
 
 #include <glib.h>
+#include <glib-unix.h>
 #include <glib/gi18n.h>
 #include <glib-object.h>
 #include <glib/gstdio.h>
@@ -3007,6 +3009,271 @@ become_user (gpointer data)
             setuid (pw->pw_uid) != 0) {
                 _exit (1);
         }
+}
+
+enum
+{
+        COPY_ICON_EXIT_SUCCESS = 0,
+        COPY_ICON_EXIT_SWITCH_USER_FAILED,
+        COPY_ICON_EXIT_OPEN_FAILED,
+        COPY_ICON_EXIT_STAT_FAILED,
+        COPY_ICON_EXIT_NOT_REGULAR,
+        COPY_ICON_EXIT_TOO_LARGE,
+        COPY_ICON_EXIT_READ_FAILED
+};
+
+static gboolean
+write_all (gint        fd,
+           const void *buffer,
+           gsize       count)
+{
+        const guint8 *p = buffer;
+
+        while (count > 0) {
+                gssize bytes;
+
+                bytes = write (fd, p, count);
+                if (bytes < 0) {
+                        if (errno == EINTR)
+                                continue;
+                        return FALSE;
+                }
+                if (bytes == 0) {
+                        errno = EIO;
+                        return FALSE;
+                }
+
+                p += bytes;
+                count -= bytes;
+        }
+
+        return TRUE;
+}
+
+static gboolean
+copy_fd_contents (gint    source_fd,
+                  gint    destination_fd,
+                  guint64 max_size)
+{
+        guint64 total_bytes = 0;
+
+        while (TRUE) {
+                guint8 buffer[8192];
+                gssize bytes;
+
+                bytes = read (source_fd, buffer, sizeof(buffer));
+                if (bytes < 0) {
+                        if (errno == EINTR)
+                                continue;
+                        return FALSE;
+                }
+
+                if (bytes == 0)
+                        return TRUE;
+
+                if (total_bytes + bytes > max_size) {
+                        errno = EFBIG;
+                        return FALSE;
+                }
+
+                if (!write_all (destination_fd, buffer, bytes))
+                        return FALSE;
+
+                total_bytes += bytes;
+        }
+}
+
+static gint
+open_temporary_icon_file (GError **error)
+{
+        g_autofree gchar *filename = NULL;
+        gint fd;
+
+        filename = g_build_filename (g_get_tmp_dir (), "accountsservice-icon-XXXXXX", NULL);
+        fd = g_mkstemp_full (filename, O_RDWR | O_CLOEXEC, 0600);
+        if (fd < 0) {
+                int saved_errno = errno;
+                g_set_error (error, G_FILE_ERROR, g_file_error_from_errno (saved_errno),
+                             "creating temporary icon file failed: %s", g_strerror (saved_errno));
+                return -1;
+        }
+
+        g_unlink (filename);
+
+        return fd;
+}
+
+static glong
+get_open_fd_limit (gint keep_fd)
+{
+        struct rlimit limit;
+        glong max_fd = -1;
+
+        if (getrlimit (RLIMIT_NOFILE, &limit) == 0 &&
+            limit.rlim_cur != RLIM_INFINITY &&
+            limit.rlim_cur <= (rlim_t) G_MAXLONG)
+                max_fd = (glong) limit.rlim_cur;
+
+        if (max_fd < 0)
+                max_fd = sysconf (_SC_OPEN_MAX);
+
+        if (max_fd < 0)
+                max_fd = 1024;
+
+        if (keep_fd >= max_fd)
+                max_fd = keep_fd + 1;
+
+        return max_fd;
+}
+
+static void
+close_extra_fds (gint  keep_fd,
+                 glong max_fd)
+{
+        glong fd;
+
+        for (fd = 0; fd < max_fd; fd++) {
+                if (fd == keep_fd)
+                        continue;
+
+                close (fd);
+        }
+}
+
+static void
+copy_icon_file_as_user (const gchar   *filename,
+                        struct passwd *pw,
+                        gint           output_fd,
+                        glong          max_fd)
+{
+        struct stat st;
+        gint fd;
+
+        close_extra_fds (output_fd, max_fd);
+
+        become_user (pw);
+
+        fd = open (filename, O_RDONLY | O_CLOEXEC);
+        if (fd < 0)
+                _exit (COPY_ICON_EXIT_OPEN_FAILED);
+
+        if (fstat (fd, &st) < 0)
+                _exit (COPY_ICON_EXIT_STAT_FAILED);
+
+        if (!S_ISREG (st.st_mode))
+                _exit (COPY_ICON_EXIT_NOT_REGULAR);
+
+        if (st.st_size > ICON_FILE_MAX_SIZE)
+                _exit (COPY_ICON_EXIT_TOO_LARGE);
+
+        if (!copy_fd_contents (fd, output_fd, ICON_FILE_MAX_SIZE))
+                _exit (errno == EFBIG ? COPY_ICON_EXIT_TOO_LARGE : COPY_ICON_EXIT_READ_FAILED);
+
+        _exit (COPY_ICON_EXIT_SUCCESS);
+}
+
+static gint
+copy_icon_file_as_caller (GDBusMethodInvocation *context,
+                          const gchar           *filename,
+                          GError               **error)
+{
+        gint uid;
+        struct passwd *pw;
+        gint pipe_fds[2] = { -1, -1 };
+        pid_t pid;
+        gint fd = -1;
+        glong max_fd;
+        gint status;
+
+        if (!get_caller_uid (context, &uid)) {
+                g_set_error (error, ERROR, ERROR_FAILED, "could not determine caller UID");
+                return -1;
+        }
+
+        pw = getpwuid (uid);
+        if (pw == NULL) {
+                g_set_error (error, ERROR, ERROR_FAILED, "could not find caller user");
+                return -1;
+        }
+
+        if (!g_unix_open_pipe (pipe_fds, FD_CLOEXEC, error)) {
+                g_prefix_error (error, "creating icon copy pipe failed: ");
+                return -1;
+        }
+
+        max_fd = get_open_fd_limit (pipe_fds[1]);
+
+        pid = fork ();
+        if (pid < 0) {
+                int saved_errno = errno;
+                g_close (pipe_fds[0], NULL);
+                g_close (pipe_fds[1], NULL);
+                g_set_error (error, G_FILE_ERROR, g_file_error_from_errno (saved_errno),
+                             "starting icon copy helper failed: %s", g_strerror (saved_errno));
+                return -1;
+        }
+
+        if (pid == 0) {
+                copy_icon_file_as_user (filename, pw, pipe_fds[1], max_fd);
+        }
+
+        g_close (pipe_fds[1], NULL);
+        pipe_fds[1] = -1;
+
+        fd = open_temporary_icon_file (error);
+        if (fd < 0)
+                goto out;
+
+        if (!copy_fd_contents (pipe_fds[0], fd, ICON_FILE_MAX_SIZE)) {
+                int saved_errno = errno;
+                g_set_error (error, G_FILE_ERROR, g_file_error_from_errno (saved_errno),
+                             "copying icon file failed: %s", g_strerror (saved_errno));
+                g_close (fd, NULL);
+                fd = -1;
+                goto out;
+        }
+
+        if (lseek (fd, 0, SEEK_SET) < 0) {
+                int saved_errno = errno;
+                g_set_error (error, G_FILE_ERROR, g_file_error_from_errno (saved_errno),
+                             "seeking temporary icon file failed: %s", g_strerror (saved_errno));
+                g_close (fd, NULL);
+                fd = -1;
+                goto out;
+        }
+
+out:
+        g_close (pipe_fds[0], NULL);
+
+        while (waitpid (pid, &status, 0) < 0) {
+                if (errno == EINTR)
+                        continue;
+
+                if (error != NULL && *error == NULL) {
+                        int saved_errno = errno;
+                        g_set_error (error, G_FILE_ERROR, g_file_error_from_errno (saved_errno),
+                                     "waiting for icon copy helper failed: %s", g_strerror (saved_errno));
+                }
+                if (fd >= 0)
+                        g_close (fd, NULL);
+                return -1;
+        }
+
+        if (!WIFEXITED (status) || WEXITSTATUS (status) != COPY_ICON_EXIT_SUCCESS) {
+                if (error != NULL && *error == NULL) {
+                        if (WIFEXITED (status) && WEXITSTATUS (status) == COPY_ICON_EXIT_NOT_REGULAR)
+                                g_set_error (error, ERROR, ERROR_FAILED, "file '%s' is not a regular file", filename);
+                        else if (WIFEXITED (status) && WEXITSTATUS (status) == COPY_ICON_EXIT_TOO_LARGE)
+                                g_set_error (error, ERROR, ERROR_FAILED, "file '%s' is too large to be used as an icon", filename);
+                        else
+                                g_set_error (error, ERROR, ERROR_FAILED, "reading file '%s' failed", filename);
+                }
+                if (fd >= 0)
+                        g_close (fd, NULL);
+                return -1;
+        }
+
+        return fd;
 }
 
 static void
