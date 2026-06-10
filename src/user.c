@@ -3003,7 +3003,7 @@ become_user (gpointer data)
             initgroups (pw->pw_name, pw->pw_gid) != 0 ||
             setgid (pw->pw_gid) != 0 ||
             setuid (pw->pw_uid) != 0) {
-                exit (1);
+                _exit (1);
         }
 }
 
