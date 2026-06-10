@@ -3287,6 +3287,7 @@ user_change_icon_file_homed_authorized_cb (Daemon                *daemon,
         g_autoptr (GHashTable) blobs = NULL;
 
         const gchar *filename = data;
+        gboolean remove_icon_file = FALSE;
 
         g_object_freeze_notify (G_OBJECT (user));
 
@@ -3296,38 +3297,40 @@ user_change_icon_file_homed_authorized_cb (Daemon                *daemon,
         if (record == NULL) {
                 throw_error (context, ERROR_FAILED, "Failed to prepare JSON record for updating %s: %s",
                              accounts_user_get_user_name (ACCOUNTS_USER (user)), error->message);
-                return;
+                goto out;
         }
 
         blobs = user_prepare_blobs (user, &error);
         if (blobs == NULL) {
                 throw_error (context, ERROR_FAILED, "Failed to prepare blobs for updating %s: %s",
                              accounts_user_get_user_name (ACCOUNTS_USER (user)), error->message);
-                return;
+                goto out;
         }
 
         if (filename != NULL && *filename != '\0') {
                 int fd;
 
-                fd = open (filename, O_RDONLY | O_CLOEXEC);
+                fd = copy_icon_file_as_caller (context, filename, &error);
                 if (fd < 0) {
-                        int saved_errno = errno;
-                        throw_error (context, ERROR_FAILED, "Couldn't open '%s': %s", filename, g_strerror (saved_errno));
-                        return;
+                        throw_error (context, ERROR_FAILED, "%s", error->message);
+                        goto out;
                 }
 
                 g_hash_table_replace (blobs, g_strdup ("avatar"), GINT_TO_POINTER (fd));
         } else {
                 g_hash_table_remove (blobs, "avatar");
-                accounts_user_set_icon_file (ACCOUNTS_USER (user), NULL);
+                remove_icon_file = TRUE;
         }
 
         homed_update (g_dbus_method_invocation_get_connection (context), record, blobs, &error);
         if (error != NULL) {
                 throw_error (context, ERROR_FAILED, "Failed to update %s: %s",
                              accounts_user_get_user_name (ACCOUNTS_USER (user)), error->message);
-                return;
+                goto out;
         }
+
+        if (remove_icon_file)
+                accounts_user_set_icon_file (ACCOUNTS_USER (user), NULL);
 
         /* We're not actually changing the path (it's always going to be `avatar` in the blob dir)
          * but let's still notify clients about the replaced file */
@@ -3337,6 +3340,10 @@ user_change_icon_file_homed_authorized_cb (Daemon                *daemon,
         g_object_thaw_notify (G_OBJECT (user));
 
         accounts_user_complete_set_icon_file (ACCOUNTS_USER (user), context);
+        return;
+
+out:
+        g_object_thaw_notify (G_OBJECT (user));
 }
 
 static void
