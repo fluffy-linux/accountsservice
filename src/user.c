@@ -53,6 +53,8 @@
 #include "accounts-user-generated.h"
 #include "util.h"
 
+#define ICON_FILE_MAX_SIZE 1048576
+
 struct User
 {
         AccountsUserSkeleton parent;
@@ -3128,7 +3130,7 @@ user_change_icon_file_classic_authorized_cb (Daemon                *daemon,
                 return;
         }
 
-        if (size > 1048576) {
+        if (size > ICON_FILE_MAX_SIZE) {
                 g_debug ("file too large");
                 /* 1MB ought to be enough for everybody */
                 throw_error (context, ERROR_FAILED, "file '%s' is too large to be used as an icon", filename);
