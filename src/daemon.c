@@ -233,6 +233,40 @@ remove_cache_files (const gchar *user_name)
         g_remove (icon_filename);
 }
 
+static int
+fgetspent_r_compat (FILE         *fp,
+                    struct spwd  *spbuf,
+                    char         *buf,
+                    size_t        len,
+                    struct spwd **entry)
+{
+#ifndef HAVE_FGETSPENT_R /* musl */
+        int r, pwd_off;
+        struct spwd *spwd = fgetspent (fp);
+        if (spwd == NULL)
+                return -1;
+
+        r = snprintf (buf, len, "%s%c%n%s", spwd->sp_namp, 0, &pwd_off, spwd->sp_pwdp);
+        if (r < 0)
+                return -1;
+        if (r >= len) {
+                errno = ERANGE;
+                return -1;
+        }
+
+        memcpy (spbuf, spwd, sizeof *spwd);
+        spbuf->sp_namp = buf;
+        spbuf->sp_pwdp = buf + pwd_off;
+        *entry = spbuf;
+        return 0;
+#elifdef __sun /* Solaris & illumos */
+        *entry = fgetspent_r (fp, spbuf, buf, len);
+        return entry == NULL ? -1 : 0;
+#else /* Other Linux */
+        return fgetspent_r (fp, spbuf, buf, len, entry);
+#endif
+}
+
 typedef struct
 {
         struct spwd spbuf;
@@ -256,17 +290,10 @@ get_next_shadow_entry (FILE                *fp,
         do {
                 errno = 0;
 
-#ifdef __sun /* Solaris & illumos */
-                *shadow_entry = fgetspent_r (fp, &shadow_entry_buffers->spbuf, shadow_entry_buffers->buf, sizeof(shadow_entry_buffers->buf));
-
-                if (*shadow_entry != NULL)
-                        return 0;
-#else /* Linux */
-                int ret = fgetspent_r (fp, &shadow_entry_buffers->spbuf, shadow_entry_buffers->buf, sizeof(shadow_entry_buffers->buf), shadow_entry);
+                int ret = fgetspent_r_compat (fp, &shadow_entry_buffers->spbuf, shadow_entry_buffers->buf, sizeof(shadow_entry_buffers->buf), shadow_entry);
 
                 if (ret == 0)
                         return 0;
-#endif
         } while (errno == EINTR);
 
         g_free (shadow_entry_buffers);

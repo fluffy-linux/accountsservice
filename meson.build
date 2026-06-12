@@ -72,6 +72,7 @@ check_functions = [
   'getusershell',
   'setutxdb',
   'fgetpwent',
+  'fgetspent_r',
 ]
 
 foreach func: check_functions
