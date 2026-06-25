@@ -39,4 +39,3 @@ git push --atomic upstream 25.34.76
 * Create a ["Release"](https://gitlab.freedesktop.org/accountsservice/accountsservice/-/releases/new) on GitLab
 
 * Attach the generated dist tarball and 256shasum in the Release
-* TODO: Upload the dist tarball to <https://www.freedesktop.org/software/accountsservice/> if you have access
