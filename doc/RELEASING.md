@@ -1,8 +1,11 @@
-# Making an Accounts Service Release
+# Making an AccountsService Release
 
-Accounts Service *currently* uses automatically generated versions numbers derived from the commit metadata of the last git commit. This happens automatically during configuration, when meson runs the [`generate-version.sh`][./generate-version.sh] file. As such, you don't need to do any version bumps.
+AccountsService uses auto-generated version numbers derived from the commit
+metadata of the last git commit. This happens automatically during configuration,
+when meson runs the [`generate-version.sh`][./generate-version.sh] file. As such,
+you don't need to do any manual version bumps.
 
-To tag a release the procedure is as follows:
+The procedure to create a release is as follows:
 
 * Make sure your checkout is up to date
 
@@ -10,32 +13,35 @@ To tag a release the procedure is as follows:
 git pull upstream main
 ```
 
-* Generate the changelog
+* Use the [GitLab UI](https://gitlab.freedesktop.org/accountsservice/accountsservice/-/releases/new)
+  to start creating a release
+
+* Generate the version number
 
 ```bash
-git shortlog --no-merges $(git describe --abbrev=0).. > changelog.txt
-```
-
-* Generate the version
-
-```bash
-bash ./generate-version.sh
+$ bash ./generate-version.sh
 25.34.76
 ```
 
-* Generate the tarball
+* Generate a changelog
 
 ```bash
-meson dist -C _builddir/
+$ git shortlog --no-merges $(git describe --abbrev=0)..
+Jane Doe (2)
+    Commit message
+    Another commit message
+
+John Doe (1)
+    Reticulate splines
 ```
 
-* Tag and add the changelog as commit message
+* Fill the generated version number into the "Tag Name" field, and allow GitLab
+  to create the tag.
 
-```bash
-git tag -a "25.34.76" -s -F ./changelog.txt
-git push --atomic upstream 25.34.76
-```
+    * When prompted, paste in the changelog as the tag's message
 
-* Create a ["Release"](https://gitlab.freedesktop.org/accountsservice/accountsservice/-/releases/new) on GitLab
+* Paste the changelog as the release's message
 
-* Attach the generated dist tarball and 256shasum in the Release
+* Confirm the creation of the release
+
+* Done!
