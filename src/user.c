@@ -28,6 +28,7 @@
 
 #include <fcntl.h>
 #include <stdlib.h>
+#include <sys/mman.h>
 #include <sys/resource.h>
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -3083,26 +3084,6 @@ copy_fd_contents (gint    source_fd,
         }
 }
 
-static gint
-open_temporary_icon_file (GError **error)
-{
-        g_autofree gchar *filename = NULL;
-        gint fd;
-
-        filename = g_build_filename (g_get_tmp_dir (), "accountsservice-icon-XXXXXX", NULL);
-        fd = g_mkstemp_full (filename, O_RDWR | O_CLOEXEC, 0600);
-        if (fd < 0) {
-                int saved_errno = errno;
-                g_set_error (error, G_FILE_ERROR, g_file_error_from_errno (saved_errno),
-                             "creating temporary icon file failed: %s", g_strerror (saved_errno));
-                return -1;
-        }
-
-        g_unlink (filename);
-
-        return fd;
-}
-
 static glong
 get_open_fd_limit (gint keep_fd)
 {
@@ -3220,9 +3201,13 @@ copy_icon_file_as_caller (GDBusMethodInvocation *context,
         g_close (pipe_fds[1], NULL);
         pipe_fds[1] = -1;
 
-        fd = open_temporary_icon_file (error);
-        if (fd < 0)
+        fd = memfd_create ("accountsservice_icon_file", MFD_CLOEXEC);
+        if (fd < 0) {
+                int saved_errno = errno;
+                g_set_error (error, G_FILE_ERROR, g_file_error_from_errno (saved_errno),
+                             "creating annonymous icon file failed: %s", g_strerror (saved_errno));
                 goto out;
+        }
 
         if (!copy_fd_contents (pipe_fds[0], fd, ICON_FILE_MAX_SIZE)) {
                 int saved_errno = errno;
