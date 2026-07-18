@@ -53,7 +53,7 @@ typedef enum
 
 /* local methods */
 
-GType          user_get_type (void) G_GNUC_CONST;
+GType          user_get_type (void);
 User *         user_new (Daemon *daemon,
                          uid_t   uid);
 

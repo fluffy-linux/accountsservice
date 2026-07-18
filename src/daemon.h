@@ -67,7 +67,7 @@ GType error_get_type (void);
 #define TYPE_ERROR (error_get_type ())
 GQuark error_quark (void);
 
-GType   daemon_get_type (void) G_GNUC_CONST;
+GType   daemon_get_type (void);
 Daemon *daemon_new (void);
 
 /* local methods */
