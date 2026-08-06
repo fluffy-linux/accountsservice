@@ -2399,12 +2399,14 @@ save_autologin_gdm (Daemon      *daemon,
 {
         g_autoptr (GKeyFile) keyfile = NULL;
         g_autofree gchar *data = NULL;
+        g_autofree gchar *path = NULL;
         gboolean result;
         g_autoptr (GError) local_error = NULL;
 
+        path = get_path_in_root (PATH_GDM_CUSTOM);
         keyfile = g_key_file_new ();
         if (!g_key_file_load_from_file (keyfile,
-                                        PATH_GDM_CUSTOM,
+                                        path,
                                         G_KEY_FILE_KEEP_COMMENTS,
                                         &local_error)) {
                 /* It's OK if the GDM config file doesn't exist, since we will make it, if necessary */
@@ -2418,7 +2420,7 @@ save_autologin_gdm (Daemon      *daemon,
         g_key_file_set_string (keyfile, "daemon", "AutomaticLogin", name);
 
         data = g_key_file_to_data (keyfile, NULL, NULL);
-        result = g_file_set_contents (PATH_GDM_CUSTOM, data, -1, error);
+        result = g_file_set_contents (path, data, -1, error);
 
         return result;
 }
