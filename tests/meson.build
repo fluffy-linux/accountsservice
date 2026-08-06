@@ -97,3 +97,18 @@ foreach test_name : tests
     env: envs,
   )
 endforeach
+
+crypt_util_test = executable(
+  'crypt-util',
+  ['crypt-util.c', '../src/crypt-util.c'],
+  include_directories: top_inc,
+  c_args: cflags,
+  dependencies: [glib_dep, crypt_dep],
+)
+
+test('crypt-util',
+  crypt_util_test,
+  suite: ['accounts-service', 'unit'],
+  depends: daemon,
+  env: envs,
+)
