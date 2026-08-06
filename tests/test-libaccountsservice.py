@@ -535,6 +535,19 @@ class TestAccountsService(AccountsServiceTestBase):
             lambda: user not in self._manager.list_users(),
             'deleted user was not removed')
 
+    def test_async_manager_errors(self):
+        self._manager.create_user(
+            'existing-user', 'Existing User',
+            AccountsService.UserAccountType.STANDARD)
+
+        created_user, error = self.run_async(
+            lambda callback: self._manager.create_user_async(
+                'existing-user', 'Existing User',
+                AccountsService.UserAccountType.STANDARD,
+                None, callback, None),
+            self._manager.create_user_finish)
+        self.assertIsNone(created_user)
+        self.assertTrue(error.matches(
             AccountsService.UserManagerError.quark(),
             AccountsService.UserManagerError.FAILED))
 
