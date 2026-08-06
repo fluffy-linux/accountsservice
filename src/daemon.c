@@ -1263,9 +1263,9 @@ daemon_init (Daemon *daemon)
 
         dm_type = get_current_system_dm_type ();
         if (dm_type == DISPLAY_MANAGER_TYPE_LIGHTDM)
-                dm_path = g_strdup (PATH_LIGHTDM_CONF);
+                dm_path = get_path_in_root (PATH_LIGHTDM_CONF);
         else if (dm_type == DISPLAY_MANAGER_TYPE_GDM)
-                dm_path = g_strdup (PATH_GDM_CUSTOM);
+                dm_path = get_path_in_root (PATH_GDM_CUSTOM);
 
         priv->dm_monitor = setup_monitor (daemon,
                                           dm_path,
