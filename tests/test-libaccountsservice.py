@@ -499,6 +499,42 @@ class TestAccountsService(AccountsServiceTestBase):
             user.get_password_expiration_policy(),
             (2_000_000_000, initial_policy[1], 2, 90, 7, 14))
 
+    def test_async_manager_operations(self):
+        self.assertFalse(self._manager.list_users())
+
+        user, error = self.run_async(
+            lambda callback: self._manager.create_user_async(
+                'async-user', 'Asynchronous User',
+                AccountsService.UserAccountType.STANDARD,
+                None, callback, None),
+            self._manager.create_user_finish)
+        self.assertIsNone(error)
+        self.assertEqual(user.get_user_name(), 'async-user')
+
+        cached_user, error = self.run_async(
+            lambda callback: self._manager.cache_user_async(
+                'async-user', None, callback, None),
+            self._manager.cache_user_finish)
+        self.assertIsNone(error)
+        self.assertEqual(cached_user, user)
+
+        uncached, error = self.run_async(
+            lambda callback: self._manager.uncache_user_async(
+                'async-user', None, callback, None),
+            self._manager.uncache_user_finish)
+        self.assertIsNone(error)
+        self.assertTrue(uncached)
+
+        deleted, error = self.run_async(
+            lambda callback: self._manager.delete_user_async(
+                user, False, None, callback, None),
+            self._manager.delete_user_finish)
+        self.assertIsNone(error)
+        self.assertTrue(deleted)
+        self.wait_until(
+            lambda: user not in self._manager.list_users(),
+            'deleted user was not removed')
+
             AccountsService.UserManagerError.quark(),
             AccountsService.UserManagerError.FAILED))
 
