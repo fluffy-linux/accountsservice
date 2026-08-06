@@ -163,3 +163,9 @@ test('generate-version',
   args: files('test-generate-version.py'),
   suite: ['accounts-service', 'unit'],
 )
+
+test('unittest-inspector',
+  python3,
+  args: files('test-unittest-inspector.py'),
+  suite: ['accounts-service', 'unit'],
+)
