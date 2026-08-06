@@ -344,6 +344,35 @@ class Tests(dbusmock.DBusTestCase):
 
         self.stop_daemon()
 
+    def test_find_and_list_users(self):
+        '''check user discovery methods'''
+
+        self.start_daemon()
+
+        listed = self.proxy.call_sync(
+            'ListCachedUsers', GLib.Variant('()', ()), 0, -1, None)[0]
+        self.assertCountEqual(
+            listed,
+            [AD_USER_PATH + '1000', AD_USER_PATH + '1001'])
+
+        by_name = self.proxy.call_sync(
+            'FindUserByName', GLib.Variant('(s)', ('rupert',)),
+            0, -1, None)[0]
+        by_id = self.proxy.call_sync(
+            'FindUserById', GLib.Variant('(x)', (1001,)),
+            0, -1, None)[0]
+        self.assertEqual(by_name, AD_USER_PATH + '1001')
+        self.assertEqual(by_id, by_name)
+
+        with self.assertRaises(GLib.Error) as error:
+            self.proxy.call_sync(
+                'FindUserByName', GLib.Variant('(s)', ('missing-user',)),
+                0, -1, None)
+        self.assertIn(
+            'org.freedesktop.Accounts.Error.Failed',
+            str(error.exception))
+        self.assertIn('missing-user', str(error.exception))
+
     def test_startup(self):
         '''startup test'''
 
