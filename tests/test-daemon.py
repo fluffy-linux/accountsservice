@@ -144,7 +144,10 @@ class Tests(dbusmock.DBusTestCase):
                         d.close()
 
         env['ROOTDIR'] = self.test_dir
-        env['LD_PRELOAD'] = os.getenv('MOCKLIBC_LD_PRELOAD')
+        preloads = filter(
+            None,
+            (env.get('LD_PRELOAD'), os.getenv('MOCKLIBC_LD_PRELOAD')))
+        env['LD_PRELOAD'] = ' '.join(preloads)
         env['MOCK_PASSWD'] = os.path.join(self.test_dir, 'etc', 'passwd')
         env['MOCK_GROUP'] = os.path.join(self.test_dir, 'etc', 'group')
         env['LC_ALL'] = SIMULATED_SYSTEM_LOCALE
