@@ -572,6 +572,12 @@ class TestAccountsService(AccountsServiceTestBase):
         self.assertTrue(user_by_name.is_nonexistent())
         self.assertIsNone(user_by_name.get_object_path())
 
+        user_by_id = self._manager.get_user_by_id(123456)
+        self.wait_until(user_by_id.is_loaded,
+                        'nonexistent user ID did not load')
+        self.assertTrue(user_by_id.is_nonexistent())
+        self.assertIsNone(user_by_id.get_object_path())
+
     def test_cache_user(self):
         user = self._manager.create_user('user', 'I am User',
             AccountsService.UserAccountType.ADMINISTRATOR)
