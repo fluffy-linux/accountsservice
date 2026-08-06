@@ -391,3 +391,23 @@ def SetUserPasswordExpirationPolicy(self, uid, expiration_time,
 @dbus.service.method(USER_IFACE, in_signature='', out_signature='xxxxxx')
 def GetPasswordExpirationPolicy(self):
     return tuple(self.pwd_expiration_policy.values())
+
+
+@dbus.service.method(USER_IFACE, in_signature='xxxx')
+def SetPasswordExpirationPolicy(self, min_days_between_changes,
+                                max_days_between_changes, days_to_warn,
+                                days_after_expiration_until_lock):
+    self.pwd_expiration_policy.update({
+        'min_days_between_changes': min_days_between_changes,
+        'max_days_between_changes': max_days_between_changes,
+        'days_to_warn': days_to_warn,
+        'days_after_expiration_until_lock':
+            days_after_expiration_until_lock,
+    })
+    self.EmitSignal(USER_IFACE, 'Changed', '', [])
+
+
+@dbus.service.method(USER_IFACE, in_signature='x')
+def SetUserExpirationPolicy(self, expiration_time):
+    self.pwd_expiration_policy['expiration_time'] = expiration_time
+    self.EmitSignal(USER_IFACE, 'Changed', '', [])

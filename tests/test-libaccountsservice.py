@@ -481,6 +481,24 @@ class TestAccountsService(AccountsServiceTestBase):
         with self.assertRaises(GLib.Error) as error:
             self.assertFalse(self._manager.get_user('not-here'))
         self.assertTrue(error.exception.matches(
+    def test_password_expiration_policy_setters(self):
+        user = self._manager.create_user(
+            'test-user', 'I am a Test user',
+            AccountsService.UserAccountType.STANDARD)
+        initial_policy = user.get_password_expiration_policy()
+
+        user.set_password_expiration_policy(2, 90, 7, 14)
+        self.wait_changed(user)
+        self.assertEqual(
+            user.get_password_expiration_policy(),
+            (initial_policy[0], initial_policy[1], 2, 90, 7, 14))
+
+        user.set_user_expiration_policy(2_000_000_000)
+        self.wait_changed(user)
+        self.assertEqual(
+            user.get_password_expiration_policy(),
+            (2_000_000_000, initial_policy[1], 2, 90, 7, 14))
+
             AccountsService.UserManagerError.quark(),
             AccountsService.UserManagerError.FAILED))
 
