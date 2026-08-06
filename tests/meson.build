@@ -157,3 +157,9 @@ test('extensions',
   depends: daemon,
   env: envs,
 )
+
+test('generate-version',
+  python3,
+  args: files('test-generate-version.py'),
+  suite: ['accounts-service', 'unit'],
+)
