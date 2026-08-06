@@ -44,6 +44,8 @@ gint get_user_groups (const gchar *username,
 gboolean verify_xpg_locale (const char *locale);
 gboolean verify_locale (const char *locale);
 
+char *get_path_in_root (const char *path);
+
 void init_dirs (void);
 void free_dirs (void);
 const char *get_userdir (void);

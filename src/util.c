@@ -408,6 +408,18 @@ static char *userdir = NULL;
 static char *sysconfdir = NULL;
 static char *icondir = NULL;
 
+char *
+get_path_in_root (const char *path)
+{
+        if (getuid () != 0 &&
+            geteuid () != 0 &&
+            g_getenv ("ROOTDIR") != NULL) {
+                return g_build_filename (g_getenv ("ROOTDIR"), path, NULL);
+        }
+
+        return g_strdup (path);
+}
+
 void
 init_dirs (void)
 {
