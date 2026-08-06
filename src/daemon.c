@@ -2311,11 +2311,13 @@ load_autologin_gdm (Daemon   *daemon,
 {
         g_autoptr (GKeyFile) keyfile = NULL;
         GError *local_error = NULL;
+        g_autofree gchar *path = NULL;
         g_autofree gchar *string = NULL;
 
+        path = get_path_in_root (PATH_GDM_CUSTOM);
         keyfile = g_key_file_new ();
         if (!g_key_file_load_from_file (keyfile,
-                                        PATH_GDM_CUSTOM,
+                                        path,
                                         G_KEY_FILE_KEEP_COMMENTS,
                                         error)) {
                 return FALSE;
