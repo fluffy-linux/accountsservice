@@ -78,6 +78,7 @@ else
         test(test_name, find_program('sh'), args: ['-c', 'exit 77'])
     endforeach
 endif
+
 python_unit_tests = [
   'generate-version',
   'unittest-inspector',
@@ -90,38 +91,13 @@ foreach test_name : python_unit_tests
     suite: ['accounts-service', 'unit'],
   )
 endforeach
-tests = [ 'util' ]
 
-deps = [
-  gio_unix_dep,
-  glib_dep,
-  polkit_gobject_dep,
-]
-
-foreach test_name : tests
-  exe = executable(test_name, '@0@.c'.format(test_name),
-                   include_directories: top_inc,
-                   c_args: cflags,
-                   dependencies: deps)
-  test(test_name, exe,
-    depends: daemon,
-    env: envs,
-  )
-endforeach
-
-crypt_util_test = executable(
-  'crypt-util',
-  ['crypt-util.c', '../src/crypt-util.c'],
+util_test = executable(
+  'util',
+  'util.c',
   include_directories: top_inc,
   c_args: cflags,
-  dependencies: [glib_dep, crypt_dep],
-)
-
-test('crypt-util',
-  crypt_util_test,
-  suite: ['accounts-service', 'unit'],
-  depends: daemon,
-  env: envs,
+  dependencies: [gio_unix_dep, glib_dep, polkit_gobject_dep],
 )
 
 fgetpwent_test = executable(
@@ -132,13 +108,6 @@ fgetpwent_test = executable(
   dependencies: glib_dep,
 )
 
-test('fgetpwent',
-  fgetpwent_test,
-  suite: ['accounts-service', 'unit'],
-  depends: daemon,
-  env: envs,
-)
-
 user_classify_test = executable(
   'user-classify',
   ['user-classify.c', '../src/user-classify.c'],
@@ -147,11 +116,12 @@ user_classify_test = executable(
   dependencies: glib_dep,
 )
 
-test('user-classify',
-  user_classify_test,
-  suite: ['accounts-service', 'unit'],
-  depends: daemon,
-  env: envs,
+crypt_util_test = executable(
+  'crypt-util',
+  ['crypt-util.c', '../src/crypt-util.c'],
+  include_directories: top_inc,
+  c_args: cflags,
+  dependencies: [glib_dep, crypt_dep],
 )
 
 extensions_test = executable(
@@ -162,9 +132,19 @@ extensions_test = executable(
   dependencies: libaccounts_shared_dep,
 )
 
-test('extensions',
-  extensions_test,
-  suite: ['accounts-service', 'unit'],
-  depends: daemon,
-  env: envs,
-)
+c_unit_tests = {
+  'util': util_test,
+  'fgetpwent': fgetpwent_test,
+  'user-classify': user_classify_test,
+  'crypt-util': crypt_util_test,
+  'extensions': extensions_test,
+}
+
+foreach test_name, test_executable : c_unit_tests
+  test(test_name,
+    test_executable,
+    suite: ['accounts-service', 'unit'],
+    depends: daemon,
+    env: envs,
+  )
+endforeach
