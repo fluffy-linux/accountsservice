@@ -191,6 +191,33 @@ test_read_extension_directories (void)
         remove_tree (root_dir);
 }
 
+static void
+test_invalid_extension_file (void)
+{
+        g_autofree char *directory = NULL;
+        g_autofree char *filename = NULL;
+
+        g_autoptr (GHashTable) interfaces = g_hash_table_new_full (
+                g_str_hash,
+                g_str_equal,
+                g_free,
+                (GDestroyNotify) g_dbus_interface_info_unref);
+
+        directory = g_dir_make_tmp ("accountsservice-invalid-extension-XXXXXX", NULL);
+        g_assert_nonnull (directory);
+        filename = g_build_filename (directory, "invalid.xml", NULL);
+        g_assert_true (g_file_set_contents (filename, "<not-valid", -1, NULL));
+
+        g_test_expect_message (NULL,
+                               G_LOG_LEVEL_WARNING,
+                               "*Failed to parse file*invalid.xml*");
+        daemon_read_extension_file (interfaces, filename);
+        g_test_assert_expected_messages ();
+        g_assert_cmpuint (g_hash_table_size (interfaces), ==, 0);
+
+        remove_tree (directory);
+}
+
 int
 main (int    argc,
       char **argv)
@@ -200,6 +227,7 @@ main (int    argc,
         g_test_add_func ("/extensions/interface-filtering", test_interface_filtering);
         g_test_add_func ("/extensions/first-interface-wins", test_first_interface_wins);
         g_test_add_func ("/extensions/read-directories", test_read_extension_directories);
+        g_test_add_func ("/extensions/invalid-file", test_invalid_extension_file);
 
         return g_test_run ();
 }
