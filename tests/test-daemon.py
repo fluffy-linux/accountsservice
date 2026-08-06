@@ -424,6 +424,26 @@ class Tests(dbusmock.DBusTestCase):
         self.assertEqual(
             keyfile.get_string_list('User', 'Languages'), languages)
 
+    def test_user_property_change_requires_authorization(self):
+        '''check that changing another user's data is denied'''
+
+        self.polkitd_start()
+        self.start_daemon()
+
+        user = self.proxy.call_sync(
+            'FindUserByName', GLib.Variant('(s)', ('rupert',)),
+            0, -1, None)[0]
+        user_proxy = Gio.DBusProxy.new_sync(
+            self.dbus, Gio.DBusProxyFlags.DO_NOT_AUTO_START, None, AD,
+            user, AD_USER, None)
+
+        with self.assertRaises(GLib.Error) as error:
+            user_proxy.call_sync(
+                'SetEmail', GLib.Variant('(s)', ('denied@example.com',)),
+                0, -1, None)
+        self.assertIn('PermissionDenied', str(error.exception))
+        self.assertEqual(self.get_user_dbus_property(user, 'Email'), '')
+
     def test_startup(self):
         '''startup test'''
 
