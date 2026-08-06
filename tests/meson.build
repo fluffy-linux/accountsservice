@@ -142,3 +142,18 @@ test('user-classify',
   depends: daemon,
   env: envs,
 )
+
+extensions_test = executable(
+  'extensions',
+  'extensions.c',
+  include_directories: top_inc,
+  c_args: cflags,
+  dependencies: libaccounts_shared_dep,
+)
+
+test('extensions',
+  extensions_test,
+  suite: ['accounts-service', 'unit'],
+  depends: daemon,
+  env: envs,
+)
