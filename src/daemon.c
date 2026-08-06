@@ -2433,12 +2433,14 @@ save_autologin_lightdm (Daemon      *daemon,
 {
         g_autoptr (GKeyFile) keyfile = NULL;
         g_autofree gchar *data = NULL;
+        g_autofree gchar *path = NULL;
         gboolean result;
         g_autoptr (GError) local_error = NULL;
 
+        path = get_path_in_root (PATH_LIGHTDM_CONF);
         keyfile = g_key_file_new ();
         if (!g_key_file_load_from_file (keyfile,
-                                        PATH_LIGHTDM_CONF,
+                                        path,
                                         G_KEY_FILE_KEEP_COMMENTS,
                                         &local_error)) {
                 /* It's OK for lightdm.conf to not exist, we will make it */
@@ -2451,7 +2453,7 @@ save_autologin_lightdm (Daemon      *daemon,
         g_key_file_set_string (keyfile, "SeatDefaults", "autologin-user", enabled ? name : "");
 
         data = g_key_file_to_data (keyfile, NULL, NULL);
-        result = g_file_set_contents (PATH_LIGHTDM_CONF, data, -1, error);
+        result = g_file_set_contents (path, data, -1, error);
 
         return result;
 }
