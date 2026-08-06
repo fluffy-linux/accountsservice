@@ -373,6 +373,57 @@ class Tests(dbusmock.DBusTestCase):
             str(error.exception))
         self.assertIn('missing-user', str(error.exception))
 
+    def test_cached_user_properties_can_be_changed(self):
+        '''check cache-backed user properties and persistence'''
+
+        self.polkitd_start()
+        self._polkitd_obj.SetAllowed([
+            'org.freedesktop.accounts.change-own-user-data',
+            'org.freedesktop.accounts.user-administration',
+        ])
+        self.start_daemon()
+
+        user = self.proxy.call_sync(
+            'FindUserByName', GLib.Variant('(s)', ('rupert',)),
+            0, -1, None)[0]
+        user_proxy = Gio.DBusProxy.new_sync(
+            self.dbus, Gio.DBusProxyFlags.DO_NOT_AUTO_START, None, AD,
+            user, AD_USER, None)
+
+        string_properties = [
+            ('SetEmail', 'Email', 'rupert@example.com'),
+            ('SetLocation', 'Location', 'Test Lab'),
+            ('SetSession', 'Session', 'gnome'),
+            ('SetSessionType', 'SessionType', 'wayland'),
+            ('SetXSession', 'XSession', 'gnome-xorg'),
+            ('SetPasswordHint', 'PasswordHint', 'A useful hint'),
+        ]
+        for method, property_name, value in string_properties:
+            user_proxy.call_sync(
+                method, GLib.Variant('(s)', (value,)), 0, -1, None)
+            self.assertEqual(
+                self.get_user_dbus_property(user, property_name), value)
+
+        languages = ['fr_FR.UTF-8', 'en_GB.UTF-8']
+        user_proxy.call_sync(
+            'SetLanguages', GLib.Variant('(as)', (languages,)),
+            0, -1, None)
+        self.assertEqual(
+            self.get_user_dbus_property(user, 'Language'), languages[0])
+        self.assertEqual(
+            self.get_user_dbus_property(user, 'Languages'), languages)
+
+        keyfile = GLib.KeyFile()
+        cache_file = os.path.join(
+            self.test_dir, 'var', 'lib', 'AccountsService', 'users',
+            'rupert')
+        keyfile.load_from_file(cache_file, GLib.KeyFileFlags.NONE)
+        for _method, property_name, value in string_properties:
+            self.assertEqual(
+                keyfile.get_string('User', property_name), value)
+        self.assertEqual(
+            keyfile.get_string_list('User', 'Languages'), languages)
+
     def test_startup(self):
         '''startup test'''
 
