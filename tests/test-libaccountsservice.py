@@ -43,8 +43,8 @@ class AccountsServiceTestBase(dbusmock.DBusTestCase):
             (self._mock, self._mock_obj) = self.spawn_server_template(
                 template, {}, stdout=subprocess.PIPE)
         self._manager = AccountsService.UserManager.get_default()
-        while not self._manager.props.is_loaded:
-            self.ctx.iteration(True)
+        self.wait_until(lambda: self._manager.props.is_loaded,
+                        'user manager did not load')
         self.assertTrue(self._manager.props.is_loaded)
         self.assertFalse(self._manager.no_service())
 
@@ -56,16 +56,16 @@ class AccountsServiceTestBase(dbusmock.DBusTestCase):
         for user in self._manager.list_users():
             self._manager.delete_user(user, False)
 
-        while self._manager.list_users():
-            self.ctx.iteration(True)
+        self.wait_until(lambda: not self._manager.list_users(),
+                        'users were not removed during teardown')
 
         if self._mock:
             self._mock.stdout.close()
             self._mock.terminate()
             self._mock.wait()
 
-        while self._manager.props.is_loaded:
-            self.ctx.iteration(True)
+        self.wait_until(lambda: not self._manager.props.is_loaded,
+                        'user manager did not notice service shutdown')
 
         self.assertFalse(self._manager.props.is_loaded)
         del self._manager
@@ -78,9 +78,21 @@ class AccountsServiceTestBase(dbusmock.DBusTestCase):
             nonlocal changed
             changed = u is user
         conn_id = user.connect('changed', on_changed)
-        while not changed:
-            self.ctx.iteration(True)
+        self.wait_until(lambda: changed, 'user did not emit changed')
         user.disconnect(conn_id)
+
+    def wait_until(self, condition, message, timeout=5):
+        deadline = time.monotonic() + timeout
+
+        while not condition():
+            now = time.monotonic()
+            if now >= deadline:
+                self.fail(message)
+
+            if self.ctx.pending():
+                self.ctx.iteration(False)
+            else:
+                time.sleep(min(0.01, deadline - now))
 
 @unittest.skipUnless(have_accounts_service,
                      'AccountsService gi introspection not available')
