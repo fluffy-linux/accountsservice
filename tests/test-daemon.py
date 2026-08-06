@@ -116,7 +116,30 @@ class Tests(dbusmock.DBusTestCase):
     # Daemon control and D-BUS I/O
     #
 
-    def start_daemon(self):
+    def write_display_manager_config(self, display_manager, user_name):
+        if display_manager == 'gdm':
+            configured_path = os.environ['GDM_CONF_FILE']
+            contents = (
+                '[daemon]\n'
+                'AutomaticLoginEnable=True\n'
+                f'AutomaticLogin={user_name}\n')
+        elif display_manager == 'lightdm':
+            configured_path = os.environ['LIGHTDM_CONF_FILE']
+            contents = (
+                '[SeatDefaults]\n'
+                f'autologin-user={user_name}\n')
+        else:
+            raise ValueError(f'Unsupported display manager {display_manager}')
+
+        config_path = os.path.join(
+            self.test_dir, configured_path.lstrip(os.sep))
+        os.makedirs(os.path.dirname(config_path), exist_ok=True)
+        with open(config_path, 'w', encoding='utf-8') as config_file:
+            config_file.write(contents)
+
+        return config_path
+
+    def start_daemon(self, display_manager=None, automatic_login_user=None):
         '''Start daemon and create DBus proxy.
 
         When done, this sets self.proxy as the Gio.DBusProxy for accounts-daemon.
@@ -142,6 +165,17 @@ class Tests(dbusmock.DBusTestCase):
                     with open(path, "w") as d:
                         d.write(content)
                         d.close()
+
+        if display_manager is not None:
+            service_dir = os.path.join(
+                self.test_dir, 'etc', 'systemd', 'system')
+            os.makedirs(service_dir, exist_ok=True)
+            os.symlink(
+                f'/usr/lib/systemd/system/{display_manager}.service',
+                os.path.join(service_dir, 'display-manager.service'))
+            self.display_manager_config_path = (
+                self.write_display_manager_config(
+                    display_manager, automatic_login_user))
 
         env['ROOTDIR'] = self.test_dir
         preloads = filter(
@@ -372,6 +406,55 @@ class Tests(dbusmock.DBusTestCase):
             'org.freedesktop.Accounts.Error.Failed',
             str(error.exception))
         self.assertIn('missing-user', str(error.exception))
+
+    def test_rooted_display_manager_configuration(self):
+        '''check display-manager loading, monitoring, and persistence'''
+
+        self.polkitd_start()
+        self._polkitd_obj.SetAllowed([
+            'org.freedesktop.accounts.user-administration',
+        ])
+
+        for display_manager in ('gdm', 'lightdm'):
+            with self.subTest(display_manager=display_manager):
+                self.start_daemon(display_manager, 'rupert')
+                try:
+                    self.assertEventually(
+                        lambda: self.get_dbus_property(
+                            'AutomaticLoginUsers') ==
+                        [AD_USER_PATH + '1001'],
+                        'initial automatic-login user was not loaded')
+
+                    self.write_display_manager_config(
+                        display_manager, 'benedict')
+                    self.assertEventually(
+                        lambda: self.get_dbus_property(
+                            'AutomaticLoginUsers') ==
+                        [AD_USER_PATH + '1000'],
+                        'automatic-login configuration change was not '
+                        'reloaded')
+
+                    user_proxy = Gio.DBusProxy.new_sync(
+                        self.dbus, Gio.DBusProxyFlags.DO_NOT_AUTO_START,
+                        None, AD, AD_USER_PATH + '1001', AD_USER, None)
+                    user_proxy.call_sync(
+                        'SetAutomaticLogin', GLib.Variant('(b)', (True,)),
+                        0, -1, None)
+
+                    keyfile = GLib.KeyFile()
+                    keyfile.load_from_file(
+                        self.display_manager_config_path,
+                        GLib.KeyFileFlags.NONE)
+                    if display_manager == 'gdm':
+                        self.assertEqual(keyfile.get_string(
+                            'daemon', 'AutomaticLoginEnable'), 'True')
+                        self.assertEqual(keyfile.get_string(
+                            'daemon', 'AutomaticLogin'), 'rupert')
+                    else:
+                        self.assertEqual(keyfile.get_string(
+                            'SeatDefaults', 'autologin-user'), 'rupert')
+                finally:
+                    self.stop_daemon()
 
     def test_cached_user_properties_can_be_changed(self):
         '''check cache-backed user properties and persistence'''

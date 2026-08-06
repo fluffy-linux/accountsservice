@@ -9,6 +9,8 @@ envs.set('G_MESSAGES_DEBUG', 'all')
 envs.set('top_srcdir', meson.project_source_root())
 envs.set('top_builddir', meson.project_build_root())
 envs.set('MOCKLIBC_LD_PRELOAD', libmocklibc.full_path())
+envs.set('GDM_CONF_FILE', gdm_conf_file)
+envs.set('LIGHTDM_CONF_FILE', lightdm_conf_file)
 
 # Setup paths
 accountsservice_build_dir = meson.project_build_root() / 'src' / 'libaccountsservice'
