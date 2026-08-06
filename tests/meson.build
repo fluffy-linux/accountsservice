@@ -78,7 +78,18 @@ else
         test(test_name, find_program('sh'), args: ['-c', 'exit 77'])
     endforeach
 endif
+python_unit_tests = [
+  'generate-version',
+  'unittest-inspector',
+]
 
+foreach test_name : python_unit_tests
+  test(test_name,
+    python3,
+    args: files('test-@0@.py'.format(test_name)),
+    suite: ['accounts-service', 'unit'],
+  )
+endforeach
 tests = [ 'util' ]
 
 deps = [
@@ -156,16 +167,4 @@ test('extensions',
   suite: ['accounts-service', 'unit'],
   depends: daemon,
   env: envs,
-)
-
-test('generate-version',
-  python3,
-  args: files('test-generate-version.py'),
-  suite: ['accounts-service', 'unit'],
-)
-
-test('unittest-inspector',
-  python3,
-  args: files('test-unittest-inspector.py'),
-  suite: ['accounts-service', 'unit'],
 )
