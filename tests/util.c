@@ -1,8 +1,49 @@
 #include <locale.h>
 #include <unistd.h>
 
+#define TEST_USER "accountsservice-test-user"
+
+#define TEST_PRIMARY_GID 1000
+#define TEST_SUPPLEMENTARY_GID 1001
+
+static int mock_getgrouplist (const char *user,
+                              gid_t       group,
+                              gid_t      *groups,
+                              int        *ngroups);
+
+#define getgrouplist mock_getgrouplist
 #undef _DEFAULT_SOURCE
 #include "src/util.c"
+#undef getgrouplist
+
+static int
+mock_getgrouplist (const char *user,
+                   gid_t       group,
+                   gid_t      *groups,
+                   int        *ngroups)
+{
+        const gid_t expected_groups[] = {
+                TEST_PRIMARY_GID,
+                TEST_SUPPLEMENTARY_GID,
+        };
+
+        g_assert_cmpstr (user, ==, TEST_USER);
+        g_assert_cmpuint (group, ==, TEST_PRIMARY_GID);
+        g_assert_nonnull (ngroups);
+
+        if (*ngroups < (int) G_N_ELEMENTS (expected_groups)) {
+                *ngroups = G_N_ELEMENTS (expected_groups);
+                return -1;
+        }
+
+        g_assert_nonnull (groups);
+        for (gsize i = 0; i < G_N_ELEMENTS (expected_groups); i++) {
+                groups[i] = expected_groups[i];
+        }
+
+        *ngroups = G_N_ELEMENTS (expected_groups);
+        return *ngroups;
+}
 
 typedef struct
 {
@@ -123,6 +164,25 @@ test_spawn_sync (void)
         g_assert_false (spawn_sync (missing_argv, &error));
         g_assert_error (error, G_SPAWN_ERROR, G_SPAWN_ERROR_NOENT);
 }
+
+static void
+test_get_user_groups (void)
+{
+        const gid_t expected_groups[] = {
+                TEST_PRIMARY_GID,
+                TEST_SUPPLEMENTARY_GID,
+        };
+        g_autofree gid_t *groups = NULL;
+        gint n_groups;
+
+        n_groups = get_user_groups (TEST_USER,
+                                    TEST_PRIMARY_GID,
+                                    &groups);
+        g_assert_cmpint (n_groups, ==, G_N_ELEMENTS (expected_groups));
+        g_assert_nonnull (groups);
+        g_assert_cmpmem (groups, sizeof(gid_t) * n_groups,
+                         expected_groups, sizeof(expected_groups));
+}
 static void
 test_own_cmdline (void)
 {
@@ -143,5 +203,6 @@ main (int    argc,
         g_test_add_func ("/util/locale/verify", test_verify_locale);
         g_test_add_func ("/util/process/spawn-sync", test_spawn_sync);
         g_test_add_func ("/util/process/own-cmdline", test_own_cmdline);
+        g_test_add_func ("/util/groups/user", test_get_user_groups);
         return g_test_run ();
 }
