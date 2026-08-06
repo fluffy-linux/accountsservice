@@ -114,6 +114,19 @@ class AccountsServiceTestBase(dbusmock.DBusTestCase):
             else:
                 time.sleep(min(0.01, idle_remaining, deadline - now))
 
+    def run_async(self, start, finish):
+        outcome = []
+
+        def on_complete(_source, result, _user_data):
+            try:
+                outcome.append((finish(result), None))
+            except GLib.Error as error:
+                outcome.append((None, error))
+
+        start(on_complete)
+        self.wait_until(lambda: outcome, 'asynchronous operation timed out')
+        return outcome[0]
+
 @unittest.skipUnless(have_accounts_service,
                      'AccountsService gi introspection not available')
 class TestAccountsServicePreExistingUser(AccountsServiceTestBase):
