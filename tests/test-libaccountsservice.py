@@ -477,10 +477,6 @@ class TestAccountsService(AccountsServiceTestBase):
         self.wait_changed(user)
         self.assertEqual(user.get_x_session(), 'Test XSession')
 
-    def test_cache_user_errors(self):
-        with self.assertRaises(GLib.Error) as error:
-            self.assertFalse(self._manager.get_user('not-here'))
-        self.assertTrue(error.exception.matches(
     def test_password_expiration_policy_setters(self):
         user = self._manager.create_user(
             'test-user', 'I am a Test user',
@@ -551,9 +547,6 @@ class TestAccountsService(AccountsServiceTestBase):
             AccountsService.UserManagerError.quark(),
             AccountsService.UserManagerError.FAILED))
 
-        with self.assertRaises(GLib.Error) as error:
-            self.assertFalse(self._manager.get_user_by_id(123456))
-        self.assertTrue(error.exception.matches(
         cached_user, error = self.run_async(
             lambda callback: self._manager.cache_user_async(
                 'missing-user', None, callback, None),
@@ -571,6 +564,13 @@ class TestAccountsService(AccountsServiceTestBase):
         self.assertTrue(error.matches(
             AccountsService.UserManagerError.quark(),
             AccountsService.UserManagerError.FAILED))
+
+    def test_get_nonexistent_users(self):
+        user_by_name = self._manager.get_user('not-here')
+        self.wait_until(user_by_name.is_loaded,
+                        'nonexistent named user did not load')
+        self.assertTrue(user_by_name.is_nonexistent())
+        self.assertIsNone(user_by_name.get_object_path())
 
     def test_cache_user(self):
         user = self._manager.create_user('user', 'I am User',
