@@ -58,6 +58,39 @@ test_interface_filtering (void)
         g_assert_false (g_hash_table_contains (interfaces, "com.example.WithSignal"));
 }
 
+static void
+test_first_interface_wins (void)
+{
+        const char *first_xml =
+                "<node><interface name='com.example.Duplicate'>"
+                "<annotation name='org.freedesktop.Accounts.VendorExtension' value='true'/>"
+                "<property name='First' type='s' access='read'/>"
+                "</interface></node>";
+        const char *second_xml =
+                "<node><interface name='com.example.Duplicate'>"
+                "<annotation name='org.freedesktop.Accounts.VendorExtension' value='true'/>"
+                "<property name='Second' type='s' access='read'/>"
+                "</interface></node>";
+
+        g_autoptr (GDBusNodeInfo) first = node_info_from_xml (first_xml);
+        g_autoptr (GDBusNodeInfo) second = node_info_from_xml (second_xml);
+        g_autoptr (GHashTable) interfaces = g_hash_table_new_full (
+                g_str_hash,
+                g_str_equal,
+                g_free,
+                (GDestroyNotify) g_dbus_interface_info_unref);
+        GDBusInterfaceInfo *stored;
+
+        daemon_maybe_add_extension_interface (interfaces, first->interfaces[0]);
+        daemon_maybe_add_extension_interface (interfaces, second->interfaces[0]);
+
+        g_assert_cmpuint (g_hash_table_size (interfaces), ==, 1);
+        stored = g_hash_table_lookup (interfaces, "com.example.Duplicate");
+        g_assert_nonnull (stored);
+        g_assert_cmpstr (stored->properties[0]->name, ==, "First");
+        g_assert_null (stored->properties[1]);
+}
+
 int
 main (int    argc,
       char **argv)
@@ -65,6 +98,7 @@ main (int    argc,
         g_test_init (&argc, &argv, NULL);
 
         g_test_add_func ("/extensions/interface-filtering", test_interface_filtering);
+        g_test_add_func ("/extensions/first-interface-wins", test_first_interface_wins);
 
         return g_test_run ();
 }
