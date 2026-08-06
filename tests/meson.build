@@ -112,3 +112,18 @@ test('crypt-util',
   depends: daemon,
   env: envs,
 )
+
+fgetpwent_test = executable(
+  'fgetpwent',
+  'fgetpwent.c',
+  include_directories: top_inc,
+  c_args: cflags,
+  dependencies: glib_dep,
+)
+
+test('fgetpwent',
+  fgetpwent_test,
+  suite: ['accounts-service', 'unit'],
+  depends: daemon,
+  env: envs,
+)
