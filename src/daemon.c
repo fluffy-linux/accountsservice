@@ -2351,10 +2351,12 @@ load_autologin_lightdm (Daemon   *daemon,
 {
         g_autoptr (GKeyFile) keyfile = NULL;
         GError *local_error = NULL;
+        g_autofree gchar *path = NULL;
 
+        path = get_path_in_root (PATH_LIGHTDM_CONF);
         keyfile = g_key_file_new ();
         if (!g_key_file_load_from_file (keyfile,
-                                        PATH_LIGHTDM_CONF,
+                                        path,
                                         G_KEY_FILE_KEEP_COMMENTS,
                                         error)) {
                 return FALSE;
