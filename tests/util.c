@@ -102,6 +102,26 @@ test_verify_locale (void)
         g_assert_false (verify_xpg_locale (""));
         g_assert_true (verify_locale (""));
 }
+
+static void
+test_spawn_sync (void)
+{
+        const char *success_argv[] = { "/bin/true", NULL };
+        const char *failure_argv[] = { "/bin/false", NULL };
+        const char *missing_argv[] = { "/path/that/does/not/exist", NULL };
+
+        g_autoptr (GError) error = NULL;
+
+        g_assert_true (spawn_sync (success_argv, &error));
+        g_assert_no_error (error);
+
+        g_assert_false (spawn_sync (failure_argv, &error));
+        g_assert_error (error, G_SPAWN_EXIT_ERROR, 1);
+        g_clear_error (&error);
+
+        g_assert_false (spawn_sync (missing_argv, &error));
+        g_assert_error (error, G_SPAWN_ERROR, G_SPAWN_ERROR_NOENT);
+}
 int
 main (int    argc,
       char **argv)
@@ -111,5 +131,6 @@ main (int    argc,
 
         g_test_add_func ("/util/locale/explode", test_explode_locale);
         g_test_add_func ("/util/locale/verify", test_verify_locale);
+        g_test_add_func ("/util/process/spawn-sync", test_spawn_sync);
         return g_test_run ();
 }
