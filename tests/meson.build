@@ -14,9 +14,9 @@ envs.set('MOCKLIBC_LD_PRELOAD', libmocklibc.full_path())
 accountsservice_build_dir = meson.project_build_root() / 'src' / 'libaccountsservice'
 envs.prepend('LD_LIBRARY_PATH', accountsservice_build_dir)
 
+python3 = find_program('python3') # No meson without it!
 python3_test_modules_found = false
 if get_option('introspection')
-    python3 = find_program('python3') # No meson without it!
     python3_test_modules_found = true
     python3_test_modules = [
         'gi',
