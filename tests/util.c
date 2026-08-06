@@ -312,6 +312,24 @@ test_directories (void)
         g_assert_cmpstr (rooted_path, ==, "/etc/example.conf");
         g_assert_cmpint (g_rmdir (root_dir), ==, 0);
 }
+
+static void
+test_machine_id (void)
+{
+        g_autofree char *expected_machine_id = NULL;
+
+        g_assert_true (g_file_get_contents ("/etc/machine-id",
+                                            &expected_machine_id,
+                                            NULL,
+                                            NULL));
+        g_strchomp (expected_machine_id);
+
+        init_machine_id ();
+        g_assert_nonnull (get_machine_id ());
+        g_assert_cmpstr (get_machine_id (), ==, expected_machine_id);
+        free_machine_id ();
+}
+
 static void
 test_own_cmdline (void)
 {
@@ -336,5 +354,7 @@ main (int    argc,
         g_test_add_func ("/util/groups/admin", test_get_admin_groups);
         g_test_add_func ("/util/groups/missing-admin", test_get_missing_admin_group);
         g_test_add_func ("/util/paths/directories", test_directories);
+        g_test_add_func ("/util/machine-id", test_machine_id);
+
         return g_test_run ();
 }
