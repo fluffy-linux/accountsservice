@@ -1,6 +1,7 @@
 #include "config.h"
 
 #include <grp.h>
+#include <glib/gstdio.h>
 #include <locale.h>
 #include <unistd.h>
 
@@ -265,6 +266,52 @@ test_get_missing_admin_group (void)
         g_assert_null (extra_groups);
         g_assert_cmpuint (n_extra_groups, ==, 0);
 }
+
+static void
+test_directories (void)
+{
+        g_autofree char *expected_icon_dir = NULL;
+        g_autofree char *expected_sysconf_dir = NULL;
+        g_autofree char *expected_user_dir = NULL;
+        g_autofree char *rooted_path = NULL;
+        g_autofree char *root_dir = NULL;
+        gboolean running_as_root;
+
+        root_dir = g_dir_make_tmp ("accountsservice-util-XXXXXX", NULL);
+        g_assert_nonnull (root_dir);
+        g_assert_true (g_setenv ("ROOTDIR", root_dir, TRUE));
+
+        init_dirs ();
+
+        running_as_root = getuid () == 0 || geteuid () == 0;
+        if (running_as_root) {
+                expected_user_dir = g_strdup (USERDIR);
+                expected_icon_dir = g_strdup (ICONDIR);
+                expected_sysconf_dir = g_strdup ("/etc/");
+        } else {
+                expected_user_dir = g_build_filename (root_dir, USERDIR, NULL);
+                expected_icon_dir = g_build_filename (root_dir, ICONDIR, NULL);
+                expected_sysconf_dir = g_build_filename (root_dir, "etc", NULL);
+        }
+
+        rooted_path = get_path_in_root ("/etc/example.conf");
+        g_assert_cmpstr (get_userdir (), ==, expected_user_dir);
+        g_assert_cmpstr (get_icondir (), ==, expected_icon_dir);
+        g_assert_cmpstr (get_sysconfdir (), ==, expected_sysconf_dir);
+        if (running_as_root) {
+                g_assert_cmpstr (rooted_path, ==, "/etc/example.conf");
+        } else {
+                g_assert_true (g_str_has_prefix (rooted_path, root_dir));
+                g_assert_true (g_str_has_suffix (rooted_path, "/etc/example.conf"));
+        }
+
+        free_dirs ();
+        g_unsetenv ("ROOTDIR");
+        g_clear_pointer (&rooted_path, g_free);
+        rooted_path = get_path_in_root ("/etc/example.conf");
+        g_assert_cmpstr (rooted_path, ==, "/etc/example.conf");
+        g_assert_cmpint (g_rmdir (root_dir), ==, 0);
+}
 static void
 test_own_cmdline (void)
 {
@@ -288,5 +335,6 @@ main (int    argc,
         g_test_add_func ("/util/groups/user", test_get_user_groups);
         g_test_add_func ("/util/groups/admin", test_get_admin_groups);
         g_test_add_func ("/util/groups/missing-admin", test_get_missing_admin_group);
+        g_test_add_func ("/util/paths/directories", test_directories);
         return g_test_run ();
 }
