@@ -1,4 +1,5 @@
 #include <locale.h>
+#include <unistd.h>
 
 #undef _DEFAULT_SOURCE
 #include "src/util.c"
@@ -122,6 +123,15 @@ test_spawn_sync (void)
         g_assert_false (spawn_sync (missing_argv, &error));
         g_assert_error (error, G_SPAWN_ERROR, G_SPAWN_ERROR_NOENT);
 }
+static void
+test_own_cmdline (void)
+{
+        g_autofree char *cmdline = get_cmdline_of_pid (getpid ());
+
+        g_assert_nonnull (cmdline);
+        g_assert_nonnull (strstr (cmdline, "util"));
+}
+
 int
 main (int    argc,
       char **argv)
@@ -132,5 +142,6 @@ main (int    argc,
         g_test_add_func ("/util/locale/explode", test_explode_locale);
         g_test_add_func ("/util/locale/verify", test_verify_locale);
         g_test_add_func ("/util/process/spawn-sync", test_spawn_sync);
+        g_test_add_func ("/util/process/own-cmdline", test_own_cmdline);
         return g_test_run ();
 }
