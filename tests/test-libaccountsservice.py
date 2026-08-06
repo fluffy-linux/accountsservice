@@ -554,6 +554,12 @@ class TestAccountsService(AccountsServiceTestBase):
         with self.assertRaises(GLib.Error) as error:
             self.assertFalse(self._manager.get_user_by_id(123456))
         self.assertTrue(error.exception.matches(
+        cached_user, error = self.run_async(
+            lambda callback: self._manager.cache_user_async(
+                'missing-user', None, callback, None),
+            self._manager.cache_user_finish)
+        self.assertIsNone(cached_user)
+        self.assertTrue(error.matches(
             AccountsService.UserManagerError.quark(),
             AccountsService.UserManagerError.FAILED))
 
