@@ -127,3 +127,18 @@ test('fgetpwent',
   depends: daemon,
   env: envs,
 )
+
+user_classify_test = executable(
+  'user-classify',
+  ['user-classify.c', '../src/user-classify.c'],
+  include_directories: top_inc,
+  c_args: cflags,
+  dependencies: glib_dep,
+)
+
+test('user-classify',
+  user_classify_test,
+  suite: ['accounts-service', 'unit'],
+  depends: daemon,
+  env: envs,
+)
