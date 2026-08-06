@@ -318,6 +318,7 @@ class TestAccountsService(AccountsServiceTestBase):
         self.assertEqual(user.get_home_dir(), '/nonexisting/mock-home/pizza')
         self.assertEqual(user.get_icon_file(), '')
         self.assertEqual(user.get_language(), 'C')
+        self.assertEqual(user.get_languages(), [])
         self.assertEqual(user.get_location(), '')
         self.assertFalse(user.get_locked())
         self.assertEqual(user.get_login_frequency(), 0)
