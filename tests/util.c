@@ -1,20 +1,44 @@
+#include "config.h"
+
+#include <grp.h>
 #include <locale.h>
 #include <unistd.h>
 
 #define TEST_USER "accountsservice-test-user"
+#define TEST_ADMIN_GROUP "accountsservice-test-admin"
+#define TEST_EXTRA_ADMIN_GROUP_1 "accountsservice-test-extra-admin-1"
+#define TEST_EXTRA_ADMIN_GROUP_2 "accountsservice-test-extra-admin-2"
+#define TEST_MISSING_ADMIN_GROUP "accountsservice-test-missing-admin"
 
 #define TEST_PRIMARY_GID 1000
 #define TEST_SUPPLEMENTARY_GID 1001
+#define TEST_ADMIN_GID 2000
+#define TEST_EXTRA_ADMIN_GID_1 2001
+#define TEST_EXTRA_ADMIN_GID_2 2002
 
 static int mock_getgrouplist (const char *user,
                               gid_t       group,
                               gid_t      *groups,
                               int        *ngroups);
+static struct group *mock_getgrnam (const char *name);
+
+#undef ADMIN_GROUP
+#define ADMIN_GROUP TEST_ADMIN_GROUP
+#undef EXTRA_ADMIN_GROUPS
+#define EXTRA_ADMIN_GROUPS TEST_EXTRA_ADMIN_GROUP_1 "," \
+        TEST_MISSING_ADMIN_GROUP "," TEST_ADMIN_GROUP "," \
+        TEST_EXTRA_ADMIN_GROUP_2
 
 #define getgrouplist mock_getgrouplist
+#define getgrnam mock_getgrnam
 #undef _DEFAULT_SOURCE
 #include "src/util.c"
+#undef getgrnam
 #undef getgrouplist
+
+static gboolean mock_admin_group_exists = TRUE;
+
+static struct group mock_group;
 
 static int
 mock_getgrouplist (const char *user,
@@ -43,6 +67,24 @@ mock_getgrouplist (const char *user,
 
         *ngroups = G_N_ELEMENTS (expected_groups);
         return *ngroups;
+}
+
+static struct group *
+mock_getgrnam (const char *name)
+{
+        if (g_str_equal (name, TEST_ADMIN_GROUP)) {
+                if (!mock_admin_group_exists)
+                        return NULL;
+                mock_group.gr_gid = TEST_ADMIN_GID;
+        } else if (g_str_equal (name, TEST_EXTRA_ADMIN_GROUP_1)) {
+                mock_group.gr_gid = TEST_EXTRA_ADMIN_GID_1;
+        } else if (g_str_equal (name, TEST_EXTRA_ADMIN_GROUP_2)) {
+                mock_group.gr_gid = TEST_EXTRA_ADMIN_GID_2;
+        } else {
+                return NULL;
+        }
+
+        return &mock_group;
 }
 
 typedef struct
@@ -183,6 +225,46 @@ test_get_user_groups (void)
         g_assert_cmpmem (groups, sizeof(gid_t) * n_groups,
                          expected_groups, sizeof(expected_groups));
 }
+
+static void
+test_get_admin_groups (void)
+{
+        const gid_t expected_extra_groups[] = {
+                TEST_EXTRA_ADMIN_GID_1,
+                TEST_EXTRA_ADMIN_GID_2,
+        };
+        g_autofree gid_t *extra_groups = NULL;
+        gid_t admin_gid = G_MAXUINT;
+        gsize n_extra_groups = G_MAXSIZE;
+        gboolean result;
+
+        result = get_admin_groups (&admin_gid, &extra_groups, &n_extra_groups);
+
+        g_assert_true (result);
+        g_assert_cmpuint (admin_gid, ==, TEST_ADMIN_GID);
+        g_assert_cmpuint (n_extra_groups, ==, G_N_ELEMENTS (expected_extra_groups));
+        g_assert_nonnull (extra_groups);
+        g_assert_cmpmem (extra_groups, sizeof(gid_t) * n_extra_groups,
+                         expected_extra_groups, sizeof(expected_extra_groups));
+}
+
+static void
+test_get_missing_admin_group (void)
+{
+        g_autofree gid_t *extra_groups = NULL;
+        gid_t admin_gid = G_MAXUINT;
+        gsize n_extra_groups = G_MAXSIZE;
+        gboolean result;
+
+        mock_admin_group_exists = FALSE;
+        result = get_admin_groups (&admin_gid, &extra_groups, &n_extra_groups);
+        mock_admin_group_exists = TRUE;
+
+        g_assert_false (result);
+        g_assert_cmpuint (admin_gid, ==, 0);
+        g_assert_null (extra_groups);
+        g_assert_cmpuint (n_extra_groups, ==, 0);
+}
 static void
 test_own_cmdline (void)
 {
@@ -204,5 +286,7 @@ main (int    argc,
         g_test_add_func ("/util/process/spawn-sync", test_spawn_sync);
         g_test_add_func ("/util/process/own-cmdline", test_own_cmdline);
         g_test_add_func ("/util/groups/user", test_get_user_groups);
+        g_test_add_func ("/util/groups/admin", test_get_admin_groups);
+        g_test_add_func ("/util/groups/missing-admin", test_get_missing_admin_group);
         return g_test_run ();
 }
