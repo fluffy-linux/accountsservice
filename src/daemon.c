@@ -203,9 +203,11 @@ get_current_system_dm_type (void)
 {
         g_autofree gchar *link_target = NULL;
         g_autofree gchar *basename = NULL;
+        g_autofree gchar *path = NULL;
         GFile *file;
 
-        link_target = g_file_read_link (PATH_DM, NULL);
+        path = get_path_in_root (PATH_DM);
+        link_target = g_file_read_link (path, NULL);
         if (link_target) {
                 file = g_file_new_for_path (link_target);
                 basename = g_file_get_basename (file);
