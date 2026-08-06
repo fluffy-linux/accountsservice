@@ -45,6 +45,8 @@ class AccountsServiceTestBase(dbusmock.DBusTestCase):
         self._manager = AccountsService.UserManager.get_default()
         self.wait_until(lambda: self._manager.props.is_loaded,
                         'user manager did not load')
+        self._manager.list_users()
+        self.wait_for_context_idle()
         self.assertTrue(self._manager.props.is_loaded)
         self.assertFalse(self._manager.no_service())
 
@@ -94,6 +96,24 @@ class AccountsServiceTestBase(dbusmock.DBusTestCase):
             else:
                 time.sleep(min(0.01, deadline - now))
 
+    def wait_for_context_idle(self, idle_time=0.1, timeout=5):
+        deadline = time.monotonic() + timeout
+        idle_since = time.monotonic()
+
+        while True:
+            now = time.monotonic()
+            idle_remaining = idle_time - (now - idle_since)
+            if idle_remaining <= 0:
+                return
+            if now >= deadline:
+                self.fail('main context did not become idle')
+
+            if self.ctx.pending():
+                self.ctx.iteration(False)
+                idle_since = time.monotonic()
+            else:
+                time.sleep(min(0.01, idle_remaining, deadline - now))
+
 @unittest.skipUnless(have_accounts_service,
                      'AccountsService gi introspection not available')
 class TestAccountsServicePreExistingUser(AccountsServiceTestBase):
@@ -134,6 +154,20 @@ class TestAccountsServicePreExistingUser(AccountsServiceTestBase):
                      'AccountsService gi introspection not available')
 class TestAccountsService(AccountsServiceTestBase):
     '''Test mocking AccountsService'''
+
+    def test_context_waits_time_out_while_context_stays_busy(self):
+        source_id = GLib.idle_add(lambda: True)
+
+        try:
+            with self.assertRaisesRegex(AssertionError, 'condition timed out'):
+                self.wait_until(
+                    lambda: False, 'condition timed out', timeout=0.05)
+
+            with self.assertRaisesRegex(
+                    AssertionError, 'main context did not become idle'):
+                self.wait_for_context_idle(idle_time=0.01, timeout=0.05)
+        finally:
+            GLib.source_remove(source_id)
 
     def test_empty(self):
         self.assertTrue(self._manager.props.is_loaded)
