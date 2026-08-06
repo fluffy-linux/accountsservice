@@ -563,6 +563,15 @@ class TestAccountsService(AccountsServiceTestBase):
             AccountsService.UserManagerError.quark(),
             AccountsService.UserManagerError.FAILED))
 
+        uncached, error = self.run_async(
+            lambda callback: self._manager.uncache_user_async(
+                'missing-user', None, callback, None),
+            self._manager.uncache_user_finish)
+        self.assertIsNone(uncached)
+        self.assertTrue(error.matches(
+            AccountsService.UserManagerError.quark(),
+            AccountsService.UserManagerError.FAILED))
+
     def test_cache_user(self):
         user = self._manager.create_user('user', 'I am User',
             AccountsService.UserAccountType.ADMINISTRATOR)
