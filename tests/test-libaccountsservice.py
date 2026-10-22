@@ -356,6 +356,8 @@ class TestAccountsService(AccountsServiceTestBase):
 
         self.assertEqual(user.props.account_type,
                          AccountsService.UserAccountType.ADMINISTRATOR)
+        self.assertIsInstance(user.props.account_type,
+                              AccountsService.UserAccountType)
         self.assertFalse(self._manager.props.has_multiple_users)
         self.assertFalse(user.props.automatic_login)
         self.assertEqual(user.props.email, 'pizza@python-dbusmock.org')
@@ -371,6 +373,8 @@ class TestAccountsService(AccountsServiceTestBase):
         self.assertEqual(user.props.password_hint, 'Remember it, come on!')
         self.assertEqual(user.props.password_mode,
                          AccountsService.UserPasswordMode.REGULAR)
+        self.assertIsInstance(user.props.password_mode,
+                              AccountsService.UserPasswordMode)
         self.assertEqual(user.props.real_name, 'I Love Pizza')
         self.assertEqual(user.props.shell, '/usr/bin/zsh')
         self.assertEqual(user.props.uid, 2001)
@@ -389,6 +393,8 @@ class TestAccountsService(AccountsServiceTestBase):
             AccountsService.UserAccountType.ADMINISTRATOR)
         self.wait_changed(user)
         self.assertEqual(user.get_account_type(),
+                         AccountsService.UserAccountType.ADMINISTRATOR)
+        self.assertEqual(user.props.account_type,
                          AccountsService.UserAccountType.ADMINISTRATOR)
 
         user.set_account_type(
@@ -455,6 +461,8 @@ class TestAccountsService(AccountsServiceTestBase):
         user.set_password_mode(AccountsService.UserPasswordMode.SET_AT_LOGIN)
         self.wait_changed(user)
         self.assertEqual(user.get_password_mode(),
+                         AccountsService.UserPasswordMode.SET_AT_LOGIN)
+        self.assertEqual(user.props.password_mode,
                          AccountsService.UserPasswordMode.SET_AT_LOGIN)
 
         user.set_real_name('Test RealName')

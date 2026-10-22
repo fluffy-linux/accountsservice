@@ -32,6 +32,7 @@
 
 #include "crypt-util.h"
 #include "act-user-private.h"
+#include "act-user-enum-types.h"
 #include "accounts-user-generated.h"
 
 /**
@@ -238,6 +239,12 @@ act_user_get_property (GObject    *object,
         case PROP_IS_LOADED:
                 g_value_set_boolean (value, user->is_loaded);
                 break;
+        case PROP_ACCOUNT_TYPE:
+                g_value_set_enum (value, act_user_get_account_type (user));
+                break;
+        case PROP_PASSWORD_MODE:
+                g_value_set_enum (value, act_user_get_password_mode (user));
+                break;
         default:
                 if (user->accounts_proxy != NULL) {
                         const char *property_name;
@@ -274,22 +281,20 @@ act_user_class_init (ActUserClass *class)
 
         g_object_class_install_property (gobject_class,
                                          PROP_ACCOUNT_TYPE,
-                                         g_param_spec_int ("account-type",
-                                                           "Account Type",
-                                                           "The account type for this user.",
-                                                           ACT_USER_ACCOUNT_TYPE_STANDARD,
-                                                           ACT_USER_ACCOUNT_TYPE_ADMINISTRATOR,
-                                                           ACT_USER_ACCOUNT_TYPE_STANDARD,
-                                                           G_PARAM_READABLE | G_PARAM_STATIC_STRINGS));
+                                         g_param_spec_enum ("account-type",
+                                                            "Account Type",
+                                                            "The account type for this user.",
+                                                            ACT_USER_TYPE_USER_ACCOUNT_TYPE,
+                                                            ACT_USER_ACCOUNT_TYPE_STANDARD,
+                                                            G_PARAM_READABLE | G_PARAM_STATIC_STRINGS));
         g_object_class_install_property (gobject_class,
                                          PROP_PASSWORD_MODE,
-                                         g_param_spec_int ("password-mode",
-                                                           "Password Mode",
-                                                           "The password mode for this user.",
-                                                           ACT_USER_PASSWORD_MODE_REGULAR,
-                                                           ACT_USER_PASSWORD_MODE_NONE,
-                                                           ACT_USER_PASSWORD_MODE_REGULAR,
-                                                           G_PARAM_READABLE | G_PARAM_STATIC_STRINGS));
+                                         g_param_spec_enum ("password-mode",
+                                                            "Password Mode",
+                                                            "The password mode for this user.",
+                                                            ACT_USER_TYPE_USER_PASSWORD_MODE,
+                                                            ACT_USER_PASSWORD_MODE_REGULAR,
+                                                            G_PARAM_READABLE | G_PARAM_STATIC_STRINGS));
 
         g_object_class_install_property (gobject_class,
                                          PROP_PASSWORD_HINT,
