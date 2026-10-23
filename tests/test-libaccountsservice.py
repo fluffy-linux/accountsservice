@@ -41,7 +41,7 @@ class AccountsServiceTestBase(dbusmock.DBusTestCase):
             template = os.path.join(
                 os.path.dirname(__file__), 'mock_services/accounts_service.py')
             (self._mock, self._mock_obj) = self.spawn_server_template(
-                template, {}, stdout=subprocess.PIPE)
+                template, {}, stdout=subprocess.DEVNULL)
         self._manager = AccountsService.UserManager.get_default()
         self.wait_until(lambda: self._manager.props.is_loaded,
                         'user manager did not load')
@@ -62,7 +62,6 @@ class AccountsServiceTestBase(dbusmock.DBusTestCase):
                         'users were not removed during teardown')
 
         if self._mock:
-            self._mock.stdout.close()
             self._mock.terminate()
             self._mock.wait()
 
@@ -135,7 +134,7 @@ class TestAccountsServicePreExistingUser(AccountsServiceTestBase):
         template = os.path.join(
             os.path.dirname(__file__), 'mock_services/accounts_service.py')
         (self._mock, self._mock_obj) = self.spawn_server_template(
-            template, {'users': { 2001: 'pizza' }}, stdout=subprocess.PIPE)
+            template, {'users': { 2001: 'pizza' }}, stdout=subprocess.DEVNULL)
         super().setUp()
 
     def test_multiple_inflight_get_user_by_id_calls(self):
