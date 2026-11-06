@@ -2648,18 +2648,12 @@ user_set_password_expiration_policy (AccountsUser          *auser,
 {
         User *user = (User *) auser;
         int uid;
-        const gchar *action_id;
         PasswordExpirationPolicy *pwd_expiration = NULL;
 
         if (!get_caller_uid (context, &uid)) {
                 throw_error (context, ERROR_FAILED, "identifying caller failed");
                 return TRUE;
         }
-
-        if (accounts_user_get_uid (ACCOUNTS_USER (user)) == (uid_t) uid)
-                action_id = "org.freedesktop.accounts.change-own-user-data";
-        else
-                action_id = "org.freedesktop.accounts.user-administration";
 
         pwd_expiration = g_new (PasswordExpirationPolicy, 1);
         pwd_expiration->min_days_between_changes = min_days_between_changes;
@@ -2669,7 +2663,7 @@ user_set_password_expiration_policy (AccountsUser          *auser,
 
         daemon_local_check_auth (user->daemon,
                                  user,
-                                 action_id,
+                                 "org.freedesktop.accounts.user-administration",
                                  user_set_password_expiration_policy_authorized_cb,
                                  context,
                                  pwd_expiration,
@@ -2765,21 +2759,15 @@ user_set_user_expiration_policy (AccountsUser          *auser,
 {
         User *user = (User *) auser;
         int uid;
-        const gchar *action_id;
 
         if (!get_caller_uid (context, &uid)) {
                 throw_error (context, ERROR_FAILED, "identifying caller failed");
                 return TRUE;
         }
 
-        if (accounts_user_get_uid (ACCOUNTS_USER (user)) == (uid_t) uid)
-                action_id = "org.freedesktop.accounts.change-own-user-data";
-        else
-                action_id = "org.freedesktop.accounts.user-administration";
-
         daemon_local_check_auth (user->daemon,
                                  user,
-                                 action_id,
+                                 "org.freedesktop.accounts.user-administration",
                                  user_set_user_expiration_policy_authorized_cb,
                                  context,
                                  (gpointer) user_expiration_time,
