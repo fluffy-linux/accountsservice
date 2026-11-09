@@ -28,6 +28,7 @@
 
 #include <fcntl.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/mman.h>
 #include <sys/resource.h>
 #include <sys/types.h>
@@ -4039,6 +4040,12 @@ user_set_password (AccountsUser          *auser,
 
         if (!get_caller_uid (context, &uid)) {
                 throw_error (context, ERROR_FAILED, "identifying caller failed");
+                return TRUE;
+        }
+
+        /* Prevent caller from injecting input to chpasswd */
+        if (strpbrk (password, "\r\n") != NULL) {
+                throw_error (context, ERROR_FAILED, "setting password failed: crypted password must not contain line breaks");
                 return TRUE;
         }
 

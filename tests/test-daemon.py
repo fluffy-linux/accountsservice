@@ -507,6 +507,40 @@ class Tests(dbusmock.DBusTestCase):
         self.assertEqual(
             keyfile.get_string_list('User', 'Languages'), languages)
 
+    def test_set_password_rejects_record_injection(self):
+        self.polkitd_start()
+        self._polkitd_obj.SetAllowed(dbus.Array([], signature='s'))
+        self.start_daemon()
+
+        user = self.proxy.call_sync(
+            'FindUserByName', GLib.Variant('(s)', ('rupert',)),
+            0, -1, None)[0]
+        user_proxy = Gio.DBusProxy.new_sync(
+            self.dbus, Gio.DBusProxyFlags.DO_NOT_AUTO_START, None, AD,
+            user, AD_USER, None)
+
+        injected_records = [
+            '$6$rounds=1000$ABcD3Fgh$valid\nroot:$6$rounds=1000$ABcD3Fgh$injected',
+            '$6$rounds=1000$ABcD3Fgh$valid\rroot:$6$rounds=1000$ABcD3Fgh$injected',
+            '$6$rounds=1000$ABcD3Fgh$valid\r\nroot:$6$rounds=1000$ABcD3Fgh$injected',
+            '\nroot:$6$rounds=1000$ABcD3Fgh$injected',
+            '$6$rounds=1000$ABcD3Fgh$valid\n',
+        ]
+        for crypted in injected_records:
+            with self.assertRaises(GLib.Error) as error:
+                user_proxy.call_sync(
+                    'SetPassword', GLib.Variant('(ss)', (crypted, 'hint')),
+                    0, -1, None)
+            self.assertIn('must not contain line breaks',
+                          str(error.exception))
+
+        valid = '$6$rounds=1000$ABcD3Fgh$8jQwZ1pWYeog9g1AAPlLBqWLEFzoGAdEkC67BqTHVPQ6'
+        with self.assertRaises(GLib.Error) as error:
+            user_proxy.call_sync(
+                'SetPassword', GLib.Variant('(ss)', (valid, 'hint')),
+                0, -1, None)
+        self.assertIn('PermissionDenied', str(error.exception))
+
     def test_user_property_change_requires_authorization(self):
         '''check that changing another user's data is denied'''
 
