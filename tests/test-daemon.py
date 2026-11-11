@@ -224,10 +224,14 @@ class Tests(dbusmock.DBusTestCase):
 
         if self.daemon:
             try:
-                self.daemon.kill()
+                self.daemon.terminate()
             except OSError:
                 pass
-            self.daemon.wait()
+            try:
+                self.daemon.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                self.daemon.kill()
+                self.daemon.wait()
         self.daemon = None
         self.proxy = None
 
