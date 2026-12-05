@@ -245,6 +245,9 @@ act_user_get_property (GObject    *object,
         case PROP_PASSWORD_MODE:
                 g_value_set_enum (value, act_user_get_password_mode (user));
                 break;
+        case PROP_UID:
+                g_value_set_int (value, (int) act_user_get_uid (user));
+                break;
         default:
                 if (user->accounts_proxy != NULL) {
                         const char *property_name;
@@ -309,7 +312,7 @@ act_user_class_init (ActUserClass *class)
                                          g_param_spec_int ("uid",
                                                            "User ID",
                                                            "The UID for this user.",
-                                                           0, G_MAXINT, 0,
+                                                           -1, G_MAXINT, -1,
                                                            G_PARAM_READABLE | G_PARAM_STATIC_STRINGS));
         g_object_class_install_property (gobject_class,
                                          PROP_USER_NAME,
