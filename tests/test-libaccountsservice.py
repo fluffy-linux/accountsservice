@@ -579,6 +579,7 @@ class TestAccountsService(AccountsServiceTestBase):
                         'nonexistent named user did not load')
         self.assertTrue(user_by_name.is_nonexistent())
         self.assertIsNone(user_by_name.get_object_path())
+        self.assertEqual(user_by_name.get_uid(), -1)
         self.assertEqual(user_by_name.props.uid, -1)
 
         user_by_id = self._manager.get_user_by_id(123456)
@@ -586,6 +587,7 @@ class TestAccountsService(AccountsServiceTestBase):
                         'nonexistent user ID did not load')
         self.assertTrue(user_by_id.is_nonexistent())
         self.assertIsNone(user_by_id.get_object_path())
+        self.assertEqual(user_by_id.get_uid(), -1)
         self.assertEqual(user_by_id.props.uid, -1)
 
     def test_cache_user(self):

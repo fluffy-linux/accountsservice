@@ -536,7 +536,8 @@ set_is_loaded (ActUser *user,
  *
  * Retrieves the ID of @user.
  *
- * Returns: the user ID, or -1 if @user is not loaded or is nonexistent
+ * Returns: (type gint): the user ID, or -1 if @user is not loaded or is
+ *  nonexistent
  **/
 uid_t
 act_user_get_uid (ActUser *user)
