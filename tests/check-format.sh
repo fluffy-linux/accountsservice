@@ -2,7 +2,15 @@
 
 SRC_DIR=$(dirname "$0")/..
 
-exec >& /dev/stderr
+exec 1>&2
+
+# The check needs a git checkout of accountsservice; anywhere else (e.g. a
+# release tarball unpacked inside another repository) the git commands below
+# would act on the wrong repository.
+if [ ! -e "$SRC_DIR/.git" ]; then
+    echo "$SRC_DIR is not a git checkout, skipping"
+    exit 77
+fi
 
 set -x
 env
